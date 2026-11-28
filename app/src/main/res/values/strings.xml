@@ -174,7 +174,9 @@
     <string name="clips_delete_all_title">Delete all recordings?</string>
     <string name="clips_delete_all_message">Every saved snore clip will be removed. Your nights and statistics are kept.</string>
     <string name="play_clip">Play clip</string>
-    <string name="stop_clip">Stop clip</string>
+    <string name="pause_clip">Pause clip</string>
+    <string name="clip_position">Clip position</string>
+    <string name="clip_time_of">%1$s of %2$s</string>
     <string name="tracking_clips_on">Saving snore clips</string>
     <!-- Phase 4: bedtime -->
     <string name="bedtime_section">Bedtime</string>

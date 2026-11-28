@@ -42,9 +42,10 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import com.lordyhas.sleeplab.ui.components.FactorPicker
 import com.lordyhas.sleeplab.ui.components.MorningRatingSelector
+import com.lordyhas.sleeplab.ui.components.ClipPlayer
+import com.lordyhas.sleeplab.ui.components.ClipPlayerView
 import com.lordyhas.sleeplab.ui.components.rememberClipPlayer
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.foundation.layout.Arrangement
@@ -308,8 +309,7 @@ fun SessionDetailScreen(
                                     episodes = episodes,
                                     threshold = threshold,
                                     timeFormat = timeFormat,
-                                    playingPath = clipPlayer.playingPath,
-                                    onPlay = clipPlayer::toggle
+                                    clipPlayer = clipPlayer
                                 )
                             }
                         }
@@ -352,13 +352,11 @@ fun SessionDetailScreen(
                             ) {
                                 episodes.forEachIndexed { index, episode ->
                                     if (index > 0) HorizontalDivider(color = Color.White.copy(alpha = 0.06f))
-                                    val clip = episode.clipPath
                                     EpisodeRow(
                                         episode = episode,
                                         color = NightTimelines.bandFor(episode.peakDb, threshold).color(),
                                         timeRange = timeRange(timeFormat.format(Date(episode.startTime)), timeFormat.format(Date(episode.endTime))),
-                                        isPlaying = clip != null && clipPlayer.playingPath == clip,
-                                        onPlay = { clip?.let(clipPlayer::toggle) },
+                                        clipPlayer = clipPlayer,
                                         // Show it on the chart: select its loudest moment and scroll up
                                         onClick = {
                                             selectedTime = episode.events.maxBy { it.amplitude }.timestamp
@@ -383,8 +381,7 @@ fun SessionDetailScreen(
                                             event = event,
                                             color = NightTimelines.bandFor(event.amplitude, threshold).color(),
                                             time = timeFormat.format(Date(event.timestamp)),
-                                            isPlaying = event.clipPath != null && clipPlayer.playingPath == event.clipPath,
-                                            onPlay = { event.clipPath?.let(clipPlayer::toggle) }
+                                            clipPlayer = clipPlayer
                                         )
                                     }
                                 }
@@ -507,8 +504,8 @@ fun SessionDetailScreen(
 }
 
 /**
- * What happened at the moment picked on the chart: the snoring episode there (with ▶ when a clip
- * was kept), or that the room was quiet. Before any pick, a hint that the chart can be explored.
+ * What happened at the moment picked on the chart: the snoring episode there (with its player
+ * when a clip was kept), or that the room was quiet. Before any pick, a hint that the chart can be explored.
  */
 @Composable
 private fun MomentPanel(
@@ -517,8 +514,7 @@ private fun MomentPanel(
     episodes: List<SnoreEpisode>,
     threshold: Float,
     timeFormat: SimpleDateFormat,
-    playingPath: String?,
-    onPlay: (String) -> Unit
+    clipPlayer: ClipPlayer
 ) {
     if (selectedTime == null) {
         Text(
@@ -540,15 +536,13 @@ private fun MomentPanel(
             style = MaterialTheme.typography.titleMedium
         )
         if (episode != null) {
-            val clip = episode.clipPath
             EpisodeRow(
                 episode = episode,
                 color = NightTimelines.bandFor(episode.peakDb, threshold).color(),
                 timeRange = timeRange(timeFormat.format(Date(episode.startTime)), timeFormat.format(Date(episode.endTime))),
-                isPlaying = clip != null && playingPath == clip,
-                onPlay = { clip?.let(onPlay) }
+                clipPlayer = clipPlayer
             )
-            if (clip == null) {
+            if (episode.clipPath == null) {
                 Text(
                     stringResource(R.string.no_clip_for_episode),
                     style = MaterialTheme.typography.bodySmall,
@@ -762,56 +756,44 @@ private fun TechnicalDetailsCard(
     }
 }
 
+/** One snoring episode; with a clip, its player sits under the times (voice-message style). */
 @Composable
 private fun EpisodeRow(
     episode: SnoreEpisode,
     color: Color,
     timeRange: String,
-    isPlaying: Boolean,
-    onPlay: () -> Unit,
+    clipPlayer: ClipPlayer,
     onClick: (() -> Unit)? = null
 ) {
-    val hasClip = episode.clipPath != null
-    Row(
+    val clip = episode.clipPath
+    Column(
         modifier = Modifier
             .fillMaxWidth()
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
-            .padding(vertical = if (hasClip) 6.dp else 12.dp),
-        verticalAlignment = Alignment.CenterVertically
+            .padding(vertical = if (clip != null) 10.dp else 12.dp)
     ) {
-        if (hasClip) {
-            FilledTonalIconButton(
-                onClick = onPlay,
-                modifier = Modifier.size(40.dp),
-                colors = IconButtonDefaults.filledTonalIconButtonColors(
-                    containerColor = color.copy(alpha = 0.16f),
-                    contentColor = color
-                )
-            ) {
-                Icon(
-                    if (isPlaying) Icons.Default.Stop else Icons.Default.PlayArrow,
-                    contentDescription = stringResource(if (isPlaying) R.string.stop_clip else R.string.play_clip)
-                )
-            }
-            Spacer(Modifier.width(10.dp))
-        } else {
+        Row(verticalAlignment = Alignment.CenterVertically) {
             Dot(color = color, size = 10.dp)
             Spacer(Modifier.width(14.dp))
-        }
-        Column(modifier = Modifier.weight(1f)) {
-            Text(timeRange, style = MaterialTheme.typography.titleSmall)
+            Column(modifier = Modifier.weight(1f)) {
+                Text(timeRange, style = MaterialTheme.typography.titleSmall)
+                Text(
+                    "${formatDuration(episode.durationMs / 1000)} · " +
+                        pluralStringResource(R.plurals.snores_count, episode.snoreCount, episode.snoreCount),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
             Text(
-                "${formatDuration(episode.durationMs / 1000)} · " +
-                    pluralStringResource(R.plurals.snores_count, episode.snoreCount, episode.snoreCount),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                stringResource(R.string.peak_db, episode.peakDb.toInt()),
+                style = MaterialTheme.typography.labelLarge,
+                color = color
             )
         }
-        Text(
-            stringResource(R.string.peak_db, episode.peakDb.toInt()),
-            style = MaterialTheme.typography.labelLarge,
-            color = color
-        )
+        if (clip != null) {
+            Spacer(Modifier.height(8.dp))
+            ClipPlayerView(player = clipPlayer, path = clip, color = color)
+        }
     }
 }
 
@@ -884,46 +866,56 @@ private fun NoteDialog(initial: String, onDismiss: () -> Unit, onSave: (String) 
     )
 }
 
+/** One detected snore; ▶ plays its clip, which then opens the full player under the row. */
 @Composable
-private fun SnoreEventRow(event: SnoreEventEntity, color: Color, time: String, isPlaying: Boolean, onPlay: () -> Unit) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = if (event.clipPath != null) 4.dp else 12.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        if (event.clipPath != null) {
-            FilledTonalIconButton(
-                onClick = onPlay,
-                modifier = Modifier.size(40.dp),
-                colors = IconButtonDefaults.filledTonalIconButtonColors(
-                    containerColor = color.copy(alpha = 0.16f),
-                    contentColor = color
-                )
-            ) {
-                Icon(
-                    if (isPlaying) Icons.Default.Stop else Icons.Default.PlayArrow,
-                    contentDescription = stringResource(if (isPlaying) R.string.stop_clip else R.string.play_clip)
-                )
+private fun SnoreEventRow(event: SnoreEventEntity, color: Color, time: String, clipPlayer: ClipPlayer) {
+    val clip = event.clipPath
+    val isActive = clip != null && clipPlayer.activePath == clip
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = if (clip != null && !isActive) 4.dp else 12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            if (clip != null && !isActive) {
+                FilledTonalIconButton(
+                    onClick = { clipPlayer.toggle(clip) },
+                    modifier = Modifier.size(40.dp),
+                    colors = IconButtonDefaults.filledTonalIconButtonColors(
+                        containerColor = color.copy(alpha = 0.16f),
+                        contentColor = color
+                    )
+                ) {
+                    Icon(Icons.Default.PlayArrow, contentDescription = stringResource(R.string.play_clip))
+                }
+                Spacer(Modifier.width(8.dp))
+            } else {
+                Dot(color = color, size = 10.dp)
+                Spacer(Modifier.width(12.dp))
             }
-            Spacer(Modifier.width(8.dp))
-        } else {
-            Dot(color = color, size = 10.dp)
-            Spacer(Modifier.width(12.dp))
+            Text(time, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+            Text(
+                formatDuration(event.durationSeconds.toLong()),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(Modifier.width(16.dp))
+            Text(
+                "${event.amplitude.toInt()} dB",
+                style = MaterialTheme.typography.labelLarge,
+                color = color,
+                modifier = Modifier.width(56.dp),
+                textAlign = androidx.compose.ui.text.style.TextAlign.End
+            )
         }
-        Text(time, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
-        Text(
-            formatDuration(event.durationSeconds.toLong()),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        Spacer(Modifier.width(16.dp))
-        Text(
-            "${event.amplitude.toInt()} dB",
-            style = MaterialTheme.typography.labelLarge,
-            color = color,
-            modifier = Modifier.width(56.dp),
-            textAlign = androidx.compose.ui.text.style.TextAlign.End
-        )
+        if (isActive && clip != null) {
+            ClipPlayerView(
+                player = clipPlayer,
+                path = clip,
+                color = color,
+                modifier = Modifier.padding(bottom = 10.dp)
+            )
+        }
     }
 }
