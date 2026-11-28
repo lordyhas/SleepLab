@@ -39,13 +39,28 @@ class ClipRepository(
     /** Applies the auto-delete setting; returns how many clips were removed. */
     suspend fun purgeExpired(now: Long = System.currentTimeMillis()): Int {
         val days = settings.clipRetentionDays.value
-        if (days <= 0) return 0
+        if (days <= 0) {
+            deleteOrphans(now)
+            return 0
+        }
         val expired = snoreEventDao.getClipsOlderThan(now - days * DAY_MS)
         expired.forEach { deleteFile(it.clipPath) }
         if (expired.isNotEmpty()) snoreEventDao.clearClipPaths(expired.map { it.id })
+        deleteOrphans(now)
         // Drop now-empty night folders
         root.listFiles()?.filter { it.isDirectory && it.list().isNullOrEmpty() }?.forEach { it.delete() }
         return expired.size
+    }
+
+    /**
+     * Files no snore points to any more (left by an older bug, or a crash mid-night). Only files
+     * older than [ORPHAN_MIN_AGE_MS], so a clip still being encoded tonight is never touched.
+     */
+    private suspend fun deleteOrphans(now: Long) {
+        val referenced = snoreEventDao.getAllClipPaths().mapTo(HashSet()) { File(it).canonicalPath }
+        root.walkTopDown()
+            .filter { it.isFile && now - it.lastModified() > ORPHAN_MIN_AGE_MS && it.canonicalPath !in referenced }
+            .forEach { it.delete() }
     }
 
     fun storageBytes(): Long = root.walkTopDown().filter { it.isFile }.sumOf { it.length() }
@@ -58,6 +73,7 @@ class ClipRepository(
 
     private companion object {
         const val CLIPS_DIR = "clips"
+        const val ORPHAN_MIN_AGE_MS = 60L * 60 * 1000
         const val DAY_MS = 24L * 60 * 60 * 1000
     }
 }
