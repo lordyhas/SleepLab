@@ -177,7 +177,9 @@
     <string name="clips_delete_all_title">Supprimer tous les enregistrements ?</string>
     <string name="clips_delete_all_message">Tous les extraits de ronflement seront supprimés. Vos nuits et statistiques sont conservées.</string>
     <string name="play_clip">Écouter l’extrait</string>
-    <string name="stop_clip">Arrêter l’extrait</string>
+    <string name="pause_clip">Mettre l’extrait en pause</string>
+    <string name="clip_position">Position dans l’extrait</string>
+    <string name="clip_time_of">%1$s sur %2$s</string>
     <string name="tracking_clips_on">Enregistrement des ronflements activé</string>
     <!-- Phase 4 : coucher -->
     <string name="bedtime_section">Coucher</string>
