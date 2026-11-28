@@ -28,6 +28,9 @@ interface SnoreEventDao {
     @Query("SELECT id, clipPath FROM snore_events WHERE clipPath IS NOT NULL AND timestamp < :cutoff")
     suspend fun getClipsOlderThan(cutoff: Long): List<EventClip>
 
+    @Query("SELECT clipPath FROM snore_events WHERE clipPath IS NOT NULL")
+    suspend fun getAllClipPaths(): List<String>
+
     @Query("UPDATE snore_events SET clipPath = NULL WHERE id IN (:ids)")
     suspend fun clearClipPaths(ids: List<Int>)
 

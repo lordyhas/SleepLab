@@ -21,7 +21,11 @@ import com.lordyhas.sleeplab.service.bedtime.BedtimeSchedule
 import com.lordyhas.sleeplab.service.bedtime.SleepTrackingTileService
 import com.lordyhas.sleeplab.service.clips.AacClipEncoder
 import com.lordyhas.sleeplab.service.clips.ClipBudget
+import com.lordyhas.sleeplab.service.clips.ClipGain
+import com.lordyhas.sleeplab.service.detection.DetectionLog
+import com.lordyhas.sleeplab.service.detection.YamnetClassifier
 import com.lordyhas.sleeplab.service.detection.SnoreBurst
+import java.io.File
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import java.util.concurrent.ConcurrentHashMap
@@ -41,6 +45,8 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 class SleepTrackingService : Service() {
 
@@ -58,6 +64,11 @@ class SleepTrackingService : Service() {
     /** Clip saving runs one at a time, so evictions and saves never race. */
     @OptIn(ExperimentalCoroutinesApi::class)
     private val clipDispatcher = Dispatchers.IO.limitedParallelism(1)
+    /**
+     * One clip at a time, from the budget decision to the attach. Without it a clip could be
+     * evicted while still encoding: its file stayed on disk and was attached afterwards anyway.
+     */
+    private val clipMutex = Mutex()
     private var clipBudget = ClipBudget()
     /** Database id of each snore of the night, keyed by burst start (inserted asynchronously). */
     private val eventIds = ConcurrentHashMap<Long, CompletableDeferred<Int>>()
@@ -231,6 +242,13 @@ class SleepTrackingService : Service() {
                 )
             }
 
+            // YAMNet detects snoring; the rules only take over if the model can't be loaded.
+            // The log records which one ran.
+            val yamnet = YamnetClassifier.create(this@SleepTrackingService)
+            val detectionLog = DetectionLog(File(File(filesDir, DetectionLog.DIR), "night_$sessionId.csv")).apply {
+                header(if (yamnet != null) "yamnet" else "rules", thresholdDb)
+            }
+
             // Start Audio Analyzer
             val analyzer = AudioAnalyzer(
                 scope = serviceScope,
@@ -258,7 +276,9 @@ class SleepTrackingService : Service() {
                 },
                 onMicrophoneLost = {
                     serviceScope.launch { failTracking() }
-                }
+                },
+                yamnet = yamnet,
+                detectionLog = detectionLog
             )
             audioAnalyzer = analyzer
             if (!analyzer.start()) {
@@ -349,20 +369,27 @@ class SleepTrackingService : Service() {
 
     private fun handleClipAudio(sessionId: Int, burst: SnoreBurst, samples: ShortArray, sampleRate: Int) {
         serviceScope.launch(clipDispatcher) {
-            val decision = clipBudget.offer(burst.startMs, burst.peakDb)
-            if (decision !is ClipBudget.Decision.Accept) return@launch
-            val clips = SleepLabApp.instance.clipRepository
+            clipMutex.withLock {
+                val decision = clipBudget.offer(burst.startMs, burst.peakDb)
+                if (decision !is ClipBudget.Decision.Accept) return@withLock
+                val clips = SleepLabApp.instance.clipRepository
 
-            decision.evictKeys.forEach { key ->
-                val evictedId = eventIds[key]?.await() ?: return@forEach
-                clips.detach(evictedId, clipPaths.remove(key))
-            }
+                decision.evictKeys.forEach { key ->
+                    val evictedId = eventIds[key]?.await() ?: return@forEach
+                    clips.detach(evictedId, clipPaths.remove(key))
+                }
 
-            val file = clips.newClipFile(sessionId, burst.startMs)
-            if (AacClipEncoder.encode(samples, sampleRate, file)) {
-                val eventId = eventIds[burst.startMs]?.await() ?: return@launch
-                clips.attach(eventId, file)
-                clipPaths[burst.startMs] = file.absolutePath
+                val file = clips.newClipFile(sessionId, burst.startMs)
+                // The microphone records very low: raise the clip so it can be heard.
+                if (AacClipEncoder.encode(ClipGain.normalize(samples), sampleRate, file)) {
+                    val eventId = eventIds[burst.startMs]?.await()
+                    if (eventId == null) {
+                        file.delete()
+                        return@withLock
+                    }
+                    clips.attach(eventId, file)
+                    clipPaths[burst.startMs] = file.absolutePath
+                }
             }
         }
     }
