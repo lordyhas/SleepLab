@@ -7,8 +7,16 @@ import com.lordyhas.sleeplab.data.local.entity.NoiseSampleEntity
 import com.lordyhas.sleeplab.data.local.entity.SleepSessionEntity
 import com.lordyhas.sleeplab.data.local.entity.SnoreEventEntity
 import com.lordyhas.sleeplab.data.local.entity.FactorEntity
+import com.lordyhas.sleeplab.ui.util.NightTimeline
+import com.lordyhas.sleeplab.ui.util.NightTimelines
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withContext
+import com.lordyhas.sleeplab.ui.util.SnoreEpisode
+import com.lordyhas.sleeplab.ui.util.SnoreEpisodes
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.StateFlow
@@ -26,6 +34,13 @@ data class SessionDetailUiState(
     val maxDb: Float = 0f,
     val minDb: Float = 0f,
     val snoreEventCount: Int = 0,
+    /** Snores grouped into stretches of snoring, in time order. */
+    val episodes: List<SnoreEpisode> = emptyList(),
+    /** The night cut into 10 s slices with their snoring band, for the chart and band totals. */
+    val timeline: NightTimeline? = null,
+    /** Neighbouring completed nights, for the previous / next arrows. */
+    val previousSessionId: Int? = null,
+    val nextSessionId: Int? = null,
     /** True once the night has been deleted; the screen should close. */
     val isDeleted: Boolean = false
 )
@@ -39,6 +54,14 @@ class SessionDetailViewModel(
     private val snoreEventRepository = SleepLabApp.instance.snoreEventRepository
     private val treatmentRepository = SleepLabApp.instance.treatmentRepository
     private val factorRepository = SleepLabApp.instance.factorRepository
+    private val settingsRepository = SleepLabApp.instance.settingsRepository
+
+    /** Offer to turn recordings on: they're off and the offer wasn't dismissed. */
+    val showClipsNudge: StateFlow<Boolean> = combine(
+        settingsRepository.clipsEnabled,
+        settingsRepository.clipsNudgeDismissed
+    ) { enabled, dismissed -> !enabled && !dismissed }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
 
     val factors: StateFlow<List<FactorEntity>> = factorRepository.getAllFactors()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
@@ -60,6 +83,16 @@ class SessionDetailViewModel(
         viewModelScope.launch {
             val noiseSamples = noiseSampleRepository.getSamplesForSession(sessionId)
             val snoreEvents = snoreEventRepository.getEventsForSessionDirect(sessionId)
+            val session = sessionRepository.getSessionByIdDirect(sessionId)
+            val timeline = session?.takeIf { it.endTime > it.startTime }?.let {
+                withContext(Dispatchers.Default) {
+                    NightTimelines.build(it.startTime, it.endTime, noiseSamples, snoreEvents, it.thresholdDb)
+                }
+            }
+            val nights = sessionRepository.getAllSessions().first()
+                .filter { it.endTime > 0 }
+                .sortedBy { it.startTime }
+            val index = nights.indexOfFirst { it.id == sessionId }
             val avgDb = noiseSampleRepository.getAverageDbForSession(sessionId) ?: 0f
             val maxDb = noiseSampleRepository.getMaxDbForSession(sessionId) ?: 0f
             val minDb = noiseSampleRepository.getMinDbForSession(sessionId) ?: 0f
@@ -70,7 +103,11 @@ class SessionDetailViewModel(
                     averageDb = avgDb,
                     maxDb = maxDb,
                     minDb = minDb,
-                    snoreEventCount = snoreEvents.size
+                    snoreEventCount = snoreEvents.size,
+                    episodes = SnoreEpisodes.group(snoreEvents),
+                    timeline = timeline,
+                    previousSessionId = nights.getOrNull(index - 1)?.id?.takeIf { index > 0 },
+                    nextSessionId = nights.getOrNull(index + 1)?.id?.takeIf { index >= 0 }
                 )
             }
         }
@@ -111,6 +148,10 @@ class SessionDetailViewModel(
     fun updateMorningRating(rating: Int?) {
         viewModelScope.launch { sessionRepository.updateMorningRating(sessionId, rating) }
     }
+
+    fun enableClips() = settingsRepository.setClipsEnabled(true)
+
+    fun dismissClipsNudge() = settingsRepository.dismissClipsNudge()
 
     fun deleteNight() {
         // Flag first: deleting makes the observed session emit null, which must not

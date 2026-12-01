@@ -77,6 +77,7 @@ import com.lordyhas.sleeplab.ui.theme.SnoreHigh
 import com.lordyhas.sleeplab.ui.theme.SnoreLow
 import com.lordyhas.sleeplab.ui.theme.SnoreMedium
 import com.lordyhas.sleeplab.ui.util.formatDuration
+import com.lordyhas.sleeplab.ui.util.isShortNight
 import com.lordyhas.sleeplab.ui.util.sessionDurationSeconds
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -85,10 +86,12 @@ import kotlin.math.abs
 import kotlin.math.ceil
 
 private const val CHART_NIGHTS = 14
+private const val NIGHT_LABEL_OFFSET_MS = 12L * 60 * 60 * 1000
 
 @Composable
 fun AnalyticsScreen(
     viewModel: AnalyticsViewModel = viewModel(),
+    onManageTreatments: () -> Unit = {},
     onNavigateToSessionDetail: (Int) -> Unit = {}
 ) {
     val uiState by viewModel.uiState.collectAsState()
@@ -100,7 +103,7 @@ fun AnalyticsScreen(
         contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = statusBarTop + 12.dp, bottom = 32.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        item { ScreenHeader(title = stringResource(R.string.analytics_and_efficiency)) }
+        item { ScreenHeader(title = stringResource(R.string.screen_trends)) }
 
         if (!uiState.isLoaded) return@LazyColumn
 
@@ -116,7 +119,8 @@ fun AnalyticsScreen(
             return@LazyColumn
         }
 
-        item {
+        // Only short test nights so far: nothing to chart yet, but they can still be opened.
+        if (uiState.sessionsWithTreatments.isNotEmpty()) item {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 MetricTile(
                     modifier = Modifier.weight(1f),
@@ -152,13 +156,14 @@ fun AnalyticsScreen(
             }
         }
 
-        item {
+        if (uiState.sessionsWithTreatments.isNotEmpty()) item {
             val dayFormat = remember { SimpleDateFormat("d/M", Locale.getDefault()) }
             val monthFormat = remember { SimpleDateFormat("LLL", Locale.getDefault()) }
             val bars = when (trendPeriod) {
                 TrendPeriod.NIGHTS -> uiState.sessionsWithTreatments.takeLast(CHART_NIGHTS).map {
                     ChartBar(
-                        label = dayFormat.format(Date(it.session.startTime)),
+                        // The evening the night belongs to: a 00:30 start is the previous day's night.
+                        label = dayFormat.format(Date(it.session.startTime - NIGHT_LABEL_OFFSET_MS)),
                         minutes = it.session.totalSnoreDurationSeconds / 60f,
                         color = if (it.session.treatmentId != null) SleepTealAccent else SleepIndigoPrimary
                     )
@@ -178,39 +183,34 @@ fun AnalyticsScreen(
             )
         }
 
-        item {
-            CalendarCard(
-                minutesByDay = uiState.minutesByDay,
-                sessionIdByDay = uiState.sessionIdByDay,
-                onNightClick = onNavigateToSessionDetail
-            )
+        if (uiState.sessionsWithTreatments.isNotEmpty()) {
+            item {
+                CalendarCard(
+                    minutesByDay = uiState.minutesByDay,
+                    sessionIdByDay = uiState.sessionIdByDay,
+                    onNightClick = onNavigateToSessionDetail
+                )
+            }
+
+            item { FactorImpactCard(impacts = uiState.factorImpacts) }
+
+            item { RatingCard(breakdown = uiState.ratingBreakdown, ratedNights = uiState.ratedNights) }
+
+            item {
+                Spacer(Modifier.height(4.dp))
+                SectionHeader(
+                    stringResource(R.string.detail_by_treatment),
+                    actionLabel = stringResource(R.string.manage),
+                    onAction = onManageTreatments
+                )
+            }
+
+            val maxImpactMinutes = uiState.treatmentImpacts.maxOfOrNull { it.averageSnoreMinutes } ?: 0f
+            items(uiState.treatmentImpacts, key = { it.treatmentId ?: -1 }) { impact ->
+                TreatmentPerformanceCard(impact = impact, maxMinutes = maxImpactMinutes)
+            }
         }
 
-        item { FactorImpactCard(impacts = uiState.factorImpacts) }
-
-        item { RatingCard(breakdown = uiState.ratingBreakdown, ratedNights = uiState.ratedNights) }
-
-        item {
-            Spacer(Modifier.height(4.dp))
-            SectionHeader(stringResource(R.string.detail_by_treatment))
-        }
-
-        val maxImpactMinutes = uiState.treatmentImpacts.maxOfOrNull { it.averageSnoreMinutes } ?: 0f
-        items(uiState.treatmentImpacts, key = { it.treatmentId ?: -1 }) { impact ->
-            TreatmentPerformanceCard(impact = impact, maxMinutes = maxImpactMinutes)
-        }
-
-        item {
-            Spacer(Modifier.height(4.dp))
-            SectionHeader(stringResource(R.string.nights_history))
-        }
-
-        items(uiState.sessionsWithTreatments.reversed(), key = { it.session.id }) { item ->
-            SessionHistoryRow(
-                item = item,
-                onClick = { onNavigateToSessionDetail(item.session.id) }
-            )
-        }
     }
 }
 
@@ -427,7 +427,8 @@ private fun SnoreTrendCard(
                     cornerRadius = CornerRadius(barWidth / 2f, barWidth / 2f)
                 )
 
-                if ((count - 1 - index) % labelEvery == 0) {
+                val repeatsPrevious = index > 0 && bars[index - 1].label == bar.label
+                if ((count - 1 - index) % labelEvery == 0 && !repeatsPrevious) {
                     val label = textMeasurer.measure(bar.label, labelStyle)
                     drawText(label, topLeft = Offset(centerX - label.size.width / 2f, chartHeight + 4.dp.toPx()))
                 }
@@ -480,66 +481,5 @@ private fun TreatmentPerformanceCard(impact: TreatmentImpact, maxMinutes: Float)
             fraction = if (maxMinutes > 0f) impact.averageSnoreMinutes / maxMinutes else 0f,
             color = color
         )
-    }
-}
-
-@Composable
-private fun SessionHistoryRow(
-    item: SessionWithTreatment,
-    onClick: () -> Unit
-) {
-    val dateFormat = remember { SimpleDateFormat("EEE d MMM · HH:mm", Locale.getDefault()) }
-    val snoreMin = item.session.totalSnoreDurationSeconds / 60
-    val severity = when {
-        snoreMin > 30 -> SnoreHigh
-        snoreMin > 10 -> SnoreMedium
-        else -> SnoreLow
-    }
-
-    GlassCard(
-        modifier = Modifier.fillMaxWidth(),
-        onClick = onClick,
-        contentPadding = PaddingValues(start = 16.dp, end = 8.dp, top = 14.dp, bottom = 14.dp)
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(
-                modifier = Modifier
-                    .size(width = 4.dp, height = 36.dp)
-                    .clip(CircleShape)
-                    .background(severity)
-            )
-            Spacer(Modifier.width(12.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    dateFormat.format(Date(item.session.startTime)).replaceFirstChar { it.titlecase() },
-                    style = MaterialTheme.typography.titleSmall
-                )
-                Spacer(Modifier.height(2.dp))
-                Text(
-                    item.treatmentName ?: stringResource(R.string.no_treatment),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = if (item.treatmentName != null) SleepTealAccent else MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1
-                )
-            }
-            Column(horizontalAlignment = Alignment.End) {
-                Text(
-                    stringResource(R.string.snore_minutes_short, snoreMin),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = severity
-                )
-                Text(
-                    formatDuration(sessionDurationSeconds(item.session.startTime, item.session.endTime)),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-            Icon(
-                Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(start = 4.dp)
-            )
-        }
     }
 }

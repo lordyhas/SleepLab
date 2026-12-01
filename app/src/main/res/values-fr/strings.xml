@@ -1,19 +1,14 @@
 <resources>
     <!-- Les traductions en français (Canada) de votre application iront ici -->
     <string name="app_name">SleepLab</string>
-    <string name="screen_home">Accueil</string>
-    <string name="screen_tracking">Enregistrement</string>
-    <string name="screen_analytics">Statistiques</string>
     <string name="screen_treatments">Traitements</string>
-    <string name="active_sleep_tracking">Suivi du sommeil actif</string>
-    <string name="view_live_stop">Voir le direct &amp; Arrêter</string>
     <string name="ready_for_good_night">Prêt pour une bonne nuit ?</string>
-    <string name="record_evaluate_desc">Enregistrez vos ronflements et évaluez vos traitements</string>
-    <string name="start_sleep">Démarrer le sommeil</string>
     <string name="treatment_applied_tonight">Traitement appliqué cette nuit :</string>
     <string name="manage">Gérer</string>
     <string name="no_treatment">Sans traitement</string>
     <string name="last_night">Dernière Nuit</string>
+    <string name="latest_night">Dernière nuit enregistrée</string>
+    <string name="short_night_hint">Nuit courte · hors statistiques</string>
     <string name="no_night_recorded">Aucune nuit enregistrée pour le moment. Lancez votre premier suivi pour voir vos résultats !</string>
     <string name="sleep_title">Sommeil</string>
     <string name="snoring_title">Ronflements</string>
@@ -27,17 +22,15 @@
     <string name="no_specific_treatment">Aucun traitement spécifique</string>
     <string name="sleep_tracking">Suivi du Sommeil</string>
     <string name="recording_in_progress">Enregistrement en cours</string>
-    <string name="db_spl">dB SPL</string>
+    <string name="db_spl">dB</string>
     <string name="events">événements</string>
     <string name="snore_time">Temps ronflé</string>
     <string name="cumulative_duration">durée cumulée</string>
     <string name="sound_peak">Pic sonore</string>
     <string name="db_max">dB max</string>
     <string name="stop_and_save">Arrêter et Enregistrer</string>
-    <string name="no_recording">Aucun enregistrement en cours</string>
     <string name="place_phone_instruction">Posez votre téléphone sur votre table de nuit et lancez le suivi avant de dormir.</string>
     <string name="start_night_tracking">Lancer le suivi de nuit</string>
-    <string name="treatments_and_settings">Traitements &amp; Réglages</string>
     <string name="add_treatment_desc">Ajouter un traitement</string>
     <string name="your_medical_treatments">Vos Traitements Médicaux</string>
     <string name="mic_sensitivity">Sensibilité du Microphone</string>
@@ -62,9 +55,7 @@
     <string name="common_suggestions">Suggestions courantes :</string>
     <string name="save">Enregistrer</string>
     <string name="cancel">Annuler</string>
-    <string name="analytics_and_efficiency">Analyses &amp; Efficacité</string>
     <string name="detail_by_treatment">Détail par Traitement</string>
-    <string name="nights_history">Historique des Nuits</string>
     <string name="medical_impact">Impact Médical des Traitements</string>
     <string name="observed_reduction">Réduction observée des ronflements</string>
     <string name="data_stabilizing">Données en cours de stabilisation</string>
@@ -82,13 +73,10 @@
     <!-- Session Detail -->
     <string name="screen_session_detail">Détail de la Nuit</string>
     <string name="night_detail">Détail de la Nuit</string>
-    <string name="noise_timeline">Chronologie du Bruit</string>
     <string name="snore_threshold">Seuil de ronflement</string>
     <string name="avg_db">Moy. dB</string>
     <string name="max_db">Max dB</string>
     <string name="min_db">Min dB</string>
-    <string name="snore_episodes">Épisodes</string>
-    <string name="snore_events_list">Événements de Ronflement</string>
     <string name="no_noise_data">Aucune donnée sonore enregistrée pour cette nuit.</string>
     <string name="session_not_found">Session introuvable</string>
 
@@ -104,17 +92,14 @@
     <string name="night_moderate">Ronflements modérés</string>
     <string name="night_loud">Ronflements forts</string>
     <string name="see_details">Détails</string>
-    <string name="overview">Aperçu</string>
     <string name="nights_tracked">Nuits suivies</string>
     <string name="avg_per_night">Moy. / nuit</string>
-    <string name="best_night">Meilleure nuit</string>
     <string name="minutes_value">%1$d min</string>
     <string name="hold_to_stop">Maintenir pour arrêter</string>
     <string name="hold_hint">Maintenez le bouton appuyé pour terminer la nuit</string>
     <string name="listening">À l\'écoute…</string>
     <string name="level_quiet">Calme</string>
     <string name="level_above_threshold">Au-dessus du seuil</string>
-    <string name="tonight_with">Cette nuit : %1$s</string>
     <string name="tips_title">Avant de dormir</string>
     <string name="tip_placement">Placez le téléphone à 30–60 cm de votre tête, micro vers vous.</string>
     <string name="tip_charger">Branchez le chargeur — l\'enregistrement dure toute la nuit.</string>
@@ -140,7 +125,6 @@
     <string name="peak_label">Pic</string>
     <string name="duration_label">Durée</string>
     <string name="time_in_bed">Temps au lit</string>
-    <string name="threshold_line">Seuil %1$d dB</string>
     <string name="notif_channel_name">Suivi du sommeil et des ronflements</string>
     <string name="notif_channel_desc">Notification persistante pendant l\'analyse audio de la nuit</string>
     <string name="notif_title">Suivi du sommeil en cours</string>
@@ -193,7 +177,9 @@
     <string name="clips_delete_all_title">Supprimer tous les enregistrements ?</string>
     <string name="clips_delete_all_message">Tous les extraits de ronflement seront supprimés. Vos nuits et statistiques sont conservées.</string>
     <string name="play_clip">Écouter l’extrait</string>
-    <string name="stop_clip">Arrêter l’extrait</string>
+    <string name="pause_clip">Mettre l’extrait en pause</string>
+    <string name="clip_position">Position dans l’extrait</string>
+    <string name="clip_time_of">%1$s sur %2$s</string>
     <string name="tracking_clips_on">Enregistrement des ronflements activé</string>
     <!-- Phase 4 : coucher -->
     <string name="bedtime_section">Coucher</string>
@@ -241,7 +227,7 @@
     <string name="calendar_medium">10–30 min</string>
     <string name="calendar_high">&gt; 30 min</string>
     <string name="factors_title">Ce qui accompagne plus de ronflements</string>
-    <string name="factors_empty">Ajoutez des facteurs à vos nuits (alcool, rhume…) depuis l’accueil ou le détail d’une nuit pour voir lesquels vont avec plus de ronflements.</string>
+    <string name="factors_empty">Ajoutez des facteurs à vos nuits (alcool, rhume…) depuis l’onglet Ce soir ou le rapport d’une nuit pour voir lesquels vont avec plus de ronflements.</string>
     <string name="factor_compare">%1$d contre %2$d min / nuit sans</string>
     <plurals name="factor_needs_nights">
         <item quantity="one">Encore %1$d nuit pour comparer</item>
@@ -266,4 +252,40 @@
     <string name="night_screen_desc">Après 30 s sans toucher le téléphone pendant une nuit, affiche une horloge sombre. Elle apparaît aussi par-dessus l’écran de verrouillage.</string>
     <string name="night_screen_recording">Enregistrement · %1$s</string>
     <string name="night_screen_open_app">Ouvrir SleepLab</string>
+    <string name="no_snoring_detected">Aucun ronflement détecté</string>
+    <string name="episodes_title">Épisodes de ronflement (%1$d)</string>
+    <string name="episodes_hint">Les ronflements à moins d’une minute d’écart sont regroupés.</string>
+    <string name="show_all_snores">Voir chaque ronflement (%1$d)</string>
+    <string name="hide_all_snores">Masquer le détail</string>
+    <string name="peak_db">pic %1$d dB</string>
+    <string name="snores_detected">Ronflements</string>
+    <string name="technical_details">Détails techniques</string>
+    <string name="technical_details_hint">Niveaux relatifs au micro de ce téléphone, pas des dB calibrés.</string>
+    <string name="edit_factors">Modifier</string>
+    <string name="done">Terminé</string>
+    <string name="no_factors_tagged">Aucun facteur pour cette nuit</string>
+    <string name="clips_nudge_title">Écoutez vos ronflements</string>
+    <string name="clips_nudge_message">Activez les enregistrements pour réécouter chaque épisode dès la prochaine nuit. Ils restent sur ce téléphone.</string>
+    <string name="clips_nudge_enable">Activer</string>
+    <plurals name="snores_count">
+        <item quantity="one">%d ronflement</item>
+        <item quantity="many">%d ronflements</item>
+        <item quantity="other">%d ronflements</item>
+    </plurals>
+    <string name="screen_tonight">Ce soir</string>
+    <string name="screen_nights">Nuits</string>
+    <string name="screen_trends">Tendances</string>
+    <string name="settings_title">Réglages</string>
+    <string name="no_nights_title">Aucune nuit pour l’instant</string>
+    <string name="band_quiet">Calme</string>
+    <string name="band_light">Léger</string>
+    <string name="band_loud">Fort</string>
+    <string name="band_very_loud">Très fort</string>
+    <string name="time_snoring">Temps de ronflement</string>
+    <string name="chart_hint">Touchez ou glissez sur le graphique pour voir ce qui s’est passé à chaque moment de la nuit.</string>
+    <string name="quiet_at_time">Calme · niveau %1$d dB</string>
+    <string name="no_clip_for_episode">Pas d’enregistrement pour cet épisode. Activez les enregistrements pour écouter les prochains.</string>
+    <string name="previous_night">Nuit précédente</string>
+    <string name="next_night">Nuit suivante</string>
+    <string name="short_night_label">Courte</string>
 </resources>
