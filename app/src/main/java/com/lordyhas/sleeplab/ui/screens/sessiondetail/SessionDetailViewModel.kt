@@ -34,8 +34,10 @@ data class SessionDetailUiState(
     val maxDb: Float = 0f,
     val minDb: Float = 0f,
     val snoreEventCount: Int = 0,
-    /** Snores grouped into stretches of snoring, in time order. */
+    /** Real stretches of snoring (lone snores left out), in time order. */
     val episodes: List<SnoreEpisode> = emptyList(),
+    /** The few loudest moments with a clip, in time order: what the night sounded like. */
+    val recordings: List<SnoreEventEntity> = emptyList(),
     /** The night cut into 10 s slices with their snoring band, for the chart and band totals. */
     val timeline: NightTimeline? = null,
     /** Neighbouring completed nights, for the previous / next arrows. */
@@ -93,6 +95,7 @@ class SessionDetailViewModel(
                 .filter { it.endTime > 0 }
                 .sortedBy { it.startTime }
             val index = nights.indexOfFirst { it.id == sessionId }
+            val episodes = SnoreEpisodes.significant(snoreEvents)
             val avgDb = noiseSampleRepository.getAverageDbForSession(sessionId) ?: 0f
             val maxDb = noiseSampleRepository.getMaxDbForSession(sessionId) ?: 0f
             val minDb = noiseSampleRepository.getMinDbForSession(sessionId) ?: 0f
@@ -104,7 +107,8 @@ class SessionDetailViewModel(
                     maxDb = maxDb,
                     minDb = minDb,
                     snoreEventCount = snoreEvents.size,
-                    episodes = SnoreEpisodes.group(snoreEvents),
+                    episodes = episodes,
+                    recordings = SnoreEpisodes.recordings(episodes),
                     timeline = timeline,
                     previousSessionId = nights.getOrNull(index - 1)?.id?.takeIf { index > 0 },
                     nextSessionId = nights.getOrNull(index + 1)?.id?.takeIf { index >= 0 }

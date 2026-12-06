@@ -45,9 +45,6 @@ import com.lordyhas.sleeplab.ui.components.MorningRatingSelector
 import com.lordyhas.sleeplab.ui.components.ClipPlayer
 import com.lordyhas.sleeplab.ui.components.ClipPlayerView
 import com.lordyhas.sleeplab.ui.components.rememberClipPlayer
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material3.FilledTonalIconButton
-import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -112,6 +109,8 @@ import com.lordyhas.sleeplab.ui.components.GaugeRing
 import com.lordyhas.sleeplab.ui.components.GlassCard
 import com.lordyhas.sleeplab.ui.components.MetricTile
 import com.lordyhas.sleeplab.ui.components.Pill
+import com.lordyhas.sleeplab.ui.components.labelRes
+import com.lordyhas.sleeplab.ui.util.SnoreBand
 import com.lordyhas.sleeplab.ui.components.SectionHeader
 import com.lordyhas.sleeplab.ui.theme.NightSkyTop
 import com.lordyhas.sleeplab.ui.theme.SleepIndigoLight
@@ -152,7 +151,6 @@ fun SessionDetailScreen(
     val clipPlayer = rememberClipPlayer()
     var showNoteDialog by remember { mutableStateOf(false) }
     var showClipsConsent by remember { mutableStateOf(false) }
-    var showAllSnores by rememberSaveable { mutableStateOf(false) }
     var editingFactors by rememberSaveable { mutableStateOf(false) }
     var showTechnical by rememberSaveable { mutableStateOf(false) }
     var selectedTime by rememberSaveable { mutableStateOf<Long?>(null) }
@@ -335,55 +333,37 @@ fun SessionDetailScreen(
                         }
                     }
 
-                    if (episodes.isNotEmpty()) {
-                        item(key = "episodesHeader") {
+                    // A few loud moments to listen to, not a log of every snore: hearing it is
+                    // what tells someone how their night sounded.
+                    val recordings = uiState.recordings
+                    if (recordings.isNotEmpty()) {
+                        item(key = "recordingsHeader") {
                             Spacer(Modifier.height(4.dp))
-                            SectionHeader(stringResource(R.string.episodes_title, episodes.size))
+                            SectionHeader(stringResource(R.string.recordings_title))
                             Text(
-                                stringResource(R.string.episodes_hint),
+                                stringResource(R.string.recordings_hint),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
-                        item(key = "episodes") {
+                        item(key = "recordings") {
                             GlassCard(
                                 modifier = Modifier.fillMaxWidth(),
                                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp)
                             ) {
-                                episodes.forEachIndexed { index, episode ->
+                                recordings.forEachIndexed { index, event ->
                                     if (index > 0) HorizontalDivider(color = Color.White.copy(alpha = 0.06f))
-                                    EpisodeRow(
-                                        episode = episode,
-                                        color = NightTimelines.bandFor(episode.peakDb, threshold).color(),
-                                        timeRange = timeRange(timeFormat.format(Date(episode.startTime)), timeFormat.format(Date(episode.endTime))),
+                                    RecordingRow(
+                                        event = event,
+                                        band = NightTimelines.bandFor(event.amplitude, threshold),
+                                        time = timeFormat.format(Date(event.timestamp)),
                                         clipPlayer = clipPlayer,
-                                        // Show it on the chart: select its loudest moment and scroll up
+                                        // Show it on the chart and scroll up to it
                                         onClick = {
-                                            selectedTime = episode.events.maxBy { it.amplitude }.timestamp
+                                            selectedTime = event.timestamp
                                             scope.launch { listState.animateScrollToItem(0) }
                                         }
                                     )
-                                }
-                                HorizontalDivider(color = Color.White.copy(alpha = 0.06f))
-                                TextButton(
-                                    onClick = { showAllSnores = !showAllSnores },
-                                    modifier = Modifier.fillMaxWidth()
-                                ) {
-                                    Text(
-                                        if (showAllSnores) stringResource(R.string.hide_all_snores)
-                                        else stringResource(R.string.show_all_snores, uiState.snoreEventCount)
-                                    )
-                                }
-                                if (showAllSnores) {
-                                    uiState.snoreEvents.forEach { event ->
-                                        HorizontalDivider(color = Color.White.copy(alpha = 0.04f))
-                                        SnoreEventRow(
-                                            event = event,
-                                            color = NightTimelines.bandFor(event.amplitude, threshold).color(),
-                                            time = timeFormat.format(Date(event.timestamp)),
-                                            clipPlayer = clipPlayer
-                                        )
-                                    }
                                 }
                             }
                         }
@@ -866,56 +846,29 @@ private fun NoteDialog(initial: String, onDismiss: () -> Unit, onSave: (String) 
     )
 }
 
-/** One detected snore; ▶ plays its clip, which then opens the full player under the row. */
+/** One recorded moment: its time and loudness, the player under it (voice-message style). */
 @Composable
-private fun SnoreEventRow(event: SnoreEventEntity, color: Color, time: String, clipPlayer: ClipPlayer) {
-    val clip = event.clipPath
-    val isActive = clip != null && clipPlayer.activePath == clip
-    Column(modifier = Modifier.fillMaxWidth()) {
+private fun RecordingRow(
+    event: SnoreEventEntity,
+    band: SnoreBand,
+    time: String,
+    clipPlayer: ClipPlayer,
+    onClick: () -> Unit
+) {
+    val clip = event.clipPath ?: return
+    val color = band.color()
+    Column(modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp)) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(vertical = if (clip != null && !isActive) 4.dp else 12.dp),
+                .clip(MaterialTheme.shapes.small)
+                .clickable(onClick = onClick),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            if (clip != null && !isActive) {
-                FilledTonalIconButton(
-                    onClick = { clipPlayer.toggle(clip) },
-                    modifier = Modifier.size(40.dp),
-                    colors = IconButtonDefaults.filledTonalIconButtonColors(
-                        containerColor = color.copy(alpha = 0.16f),
-                        contentColor = color
-                    )
-                ) {
-                    Icon(Icons.Default.PlayArrow, contentDescription = stringResource(R.string.play_clip))
-                }
-                Spacer(Modifier.width(8.dp))
-            } else {
-                Dot(color = color, size = 10.dp)
-                Spacer(Modifier.width(12.dp))
-            }
             Text(time, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
-            Text(
-                formatDuration(event.durationSeconds.toLong()),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Spacer(Modifier.width(16.dp))
-            Text(
-                "${event.amplitude.toInt()} dB",
-                style = MaterialTheme.typography.labelLarge,
-                color = color,
-                modifier = Modifier.width(56.dp),
-                textAlign = androidx.compose.ui.text.style.TextAlign.End
-            )
+            Pill(text = stringResource(band.labelRes()), color = color)
         }
-        if (isActive && clip != null) {
-            ClipPlayerView(
-                player = clipPlayer,
-                path = clip,
-                color = color,
-                modifier = Modifier.padding(bottom = 10.dp)
-            )
-        }
+        Spacer(Modifier.height(8.dp))
+        ClipPlayerView(player = clipPlayer, path = clip, color = color)
     }
 }

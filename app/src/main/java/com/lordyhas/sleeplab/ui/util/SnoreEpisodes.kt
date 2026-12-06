@@ -24,6 +24,43 @@ object SnoreEpisodes {
     /** Snores further apart than this start a new episode (a breath is 2–9 s). */
     const val MAX_GAP_MS = 60_000L
 
+    /** Shorter stretches (or fewer snores) are a lone noise, not snoring worth reporting. */
+    const val MIN_EPISODE_MS = 30_000L
+    const val MIN_EPISODE_SNORES = 3
+
+    /** Most recordings shown for a night, and how far apart they must be. */
+    const val MAX_RECORDINGS = 10
+    const val MIN_RECORDING_SPACING_MS = 5 * 60_000L
+
+    /**
+     * The episodes worth showing: real stretches of snoring. A one-second snore at 06:23 tells
+     * nobody anything, so isolated ones are left out of the report, the chart and the totals.
+     */
+    fun significant(events: List<SnoreEventEntity>): List<SnoreEpisode> =
+        group(events).filter { it.durationMs >= MIN_EPISODE_MS && it.snoreCount >= MIN_EPISODE_SNORES }
+
+    /**
+     * The clips to play back for a night: the loudest snores that have a clip, inside real
+     * episodes, at most [max] and [minSpacingMs] apart (so one long episode can't take them all),
+     * in time order.
+     */
+    fun recordings(
+        episodes: List<SnoreEpisode>,
+        max: Int = MAX_RECORDINGS,
+        minSpacingMs: Long = MIN_RECORDING_SPACING_MS
+    ): List<SnoreEventEntity> {
+        val picked = mutableListOf<SnoreEventEntity>()
+        episodes.flatMap { it.events }
+            .filter { it.clipPath != null }
+            .sortedByDescending { it.amplitude }
+            .forEach { candidate ->
+                if (picked.size < max && picked.none { kotlin.math.abs(it.timestamp - candidate.timestamp) < minSpacingMs }) {
+                    picked += candidate
+                }
+            }
+        return picked.sortedBy { it.timestamp }
+    }
+
     fun group(events: List<SnoreEventEntity>, maxGapMs: Long = MAX_GAP_MS): List<SnoreEpisode> {
         val episodes = mutableListOf<SnoreEpisode>()
         var current = mutableListOf<SnoreEventEntity>()
