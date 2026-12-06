@@ -49,15 +49,15 @@ class NightTimelineTest {
     @Test
     fun `threshold follows the samples when it moved during the night`() {
         val samples = listOf(sample(0, 10f, threshold = 35f), sample(30_000, 10f, threshold = 40f))
-        val events = listOf(snore(32_000, 44f), snore(38_000, 44f), snore(44_000, 44f))
-        val t = NightTimelines.build(0, minute, samples, events, thresholdDb = 35f)
+        val events = (0 until 7).map { snore(32_000L + it * 6_000L, 44f) }
+        val t = NightTimelines.build(0, 2 * minute, samples, events, thresholdDb = 35f)
         // 44 dB is +4 over the 40 dB threshold in force, so LIGHT, not LOUD.
         assertEquals(SnoreBand.LIGHT, t.slots[3].band)
     }
 
     @Test
     fun `buckets keep the loudest level and band`() {
-        val events = listOf(snore(15_000, 46f), snore(21_000, 38f))
+        val events = (0 until 7).map { snore(15_000L + it * 6_000L, if (it == 0) 46f else 38f) }
         val t = NightTimelines.build(0, 2 * minute, emptyList(), events, thresholdDb = 35f)
         val buckets = t.buckets(3)
         assertEquals(3, buckets.size)
@@ -66,6 +66,16 @@ class NightTimelineTest {
         assertEquals(SnoreBand.QUIET, buckets[2].band)
         assertEquals(0L, buckets[0].startTime)
         assertEquals(2 * minute, buckets.last().endTime)
+    }
+
+    @Test
+    fun `lone snores count as quiet`() {
+        // A single 1 s snore and a pair 6 s apart: not a stretch of snoring.
+        val events = listOf(snore(10_000, 50f), snore(150_000, 50f), snore(156_000, 50f))
+        val t = NightTimelines.build(0, 4 * minute, emptyList(), events, thresholdDb = 35f)
+        assertEquals(0L, t.snoringSeconds)
+        assertTrue(t.slots.all { it.band == SnoreBand.QUIET })
+        assertTrue(t.slots.none { it.level == 50f })
     }
 
     @Test

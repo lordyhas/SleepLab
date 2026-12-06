@@ -58,7 +58,8 @@ object NightTimelines {
 
     /**
      * Cuts the night into [slotMs] slices. A slice inside a snoring episode gets the band of its
-     * loudest snore (LIGHT between two breaths); every other slice is QUIET.
+     * loudest snore (LIGHT between two breaths); every other slice is QUIET, lone snores outside
+     * [SnoreEpisodes.significant] episodes included.
      */
     fun build(
         startTime: Long,
@@ -70,8 +71,9 @@ object NightTimelines {
     ): NightTimeline {
         if (endTime <= startTime) return NightTimeline(startTime, endTime, emptyList(), emptyMap())
         val sortedSamples = samples.sortedBy { it.timestamp }
-        val sortedEvents = events.sortedBy { it.timestamp }
-        val episodes = SnoreEpisodes.group(sortedEvents)
+        // Lone snores (a second here and there) are not snoring: they count as quiet.
+        val episodes = SnoreEpisodes.significant(events)
+        val sortedEvents = episodes.flatMap { it.events }
 
         val slots = ArrayList<TimelineSlot>(((endTime - startTime) / slotMs + 1).toInt())
         val bandMs = HashMap<SnoreBand, Long>()

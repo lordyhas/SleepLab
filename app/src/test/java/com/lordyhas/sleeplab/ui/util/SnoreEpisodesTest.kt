@@ -55,4 +55,25 @@ class SnoreEpisodesTest {
         assertEquals("b.m4a", episode.clipPath)
         assertNull(SnoreEpisodes.group(listOf(snore(0))).single().clipPath)
     }
+
+    @Test
+    fun `lone snores and short blips are not significant episodes`() {
+        val stretch = (0 until 10).map { snore(1_000L + it * 6L) }   // 55 s, 10 snores
+        val lone = listOf(snore(100))                                  // 1 s
+        val pair = listOf(snore(300), snore(335))                      // 36 s but 2 snores
+        val episodes = SnoreEpisodes.significant(lone + pair + stretch)
+        assertEquals(1, episodes.size)
+        assertEquals(1_000_000L, episodes.single().startTime)
+    }
+
+    @Test
+    fun `recordings are the loudest clips, spread out and in time order`() {
+        // One long episode with a clip every minute, louder and louder.
+        val events = (0 until 60).map { snore(it * 6L, db = 30f + it, clip = if (it % 10 == 0) "c$it.m4a" else null) }
+        val episodes = SnoreEpisodes.group(events)
+        val picked = SnoreEpisodes.recordings(episodes, max = 10, minSpacingMs = 2 * 60_000L)
+        // Clips at 0, 60, …, 300 s; loudest first, 2 min apart: 300 s, 180 s, 60 s.
+        assertEquals(listOf(60_000L, 180_000L, 300_000L), picked.map { it.timestamp })
+        assertEquals(2, SnoreEpisodes.recordings(episodes, max = 2, minSpacingMs = 0).size)
+    }
 }
