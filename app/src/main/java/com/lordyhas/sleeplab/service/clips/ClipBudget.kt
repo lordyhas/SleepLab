@@ -47,7 +47,9 @@ class ClipBudget(
     }
 
     companion object {
-        const val DEFAULT_MAX_CLIPS = 30
-        const val DEFAULT_MIN_SPACING_MS = 30_000L
+        /** A handful of loud moments is enough to hear how the night was. */
+        const val DEFAULT_MAX_CLIPS = 10
+        /** Spread over the night instead of all in one long episode. */
+        const val DEFAULT_MIN_SPACING_MS = 5 * 60_000L
     }
 }

@@ -1,18 +1,13 @@
 <resources>
     <string name="app_name">SleepLab</string>
-    <string name="screen_home">Home</string>
-    <string name="screen_tracking">Tracking</string>
-    <string name="screen_analytics">Analytics</string>
     <string name="screen_treatments">Treatments</string>
-    <string name="active_sleep_tracking">Active Sleep Tracking</string>
-    <string name="view_live_stop">View Live &amp; Stop</string>
     <string name="ready_for_good_night">Ready for a good night?</string>
-    <string name="record_evaluate_desc">Record your snoring and evaluate your treatments</string>
-    <string name="start_sleep">Start Sleep</string>
     <string name="treatment_applied_tonight">Treatment applied tonight:</string>
     <string name="manage">Manage</string>
     <string name="no_treatment">No treatment</string>
     <string name="last_night">Last Night</string>
+    <string name="latest_night">Latest Night</string>
+    <string name="short_night_hint">Short night · not in stats</string>
     <string name="no_night_recorded">No night recorded yet. Start your first tracking to see your results!</string>
     <string name="sleep_title">Sleep</string>
     <string name="snoring_title">Snoring</string>
@@ -25,17 +20,15 @@
     <string name="no_specific_treatment">No specific treatment</string>
     <string name="sleep_tracking">Sleep Tracking</string>
     <string name="recording_in_progress">Recording in progress</string>
-    <string name="db_spl">dB SPL</string>
+    <string name="db_spl">dB</string>
     <string name="events">events</string>
     <string name="snore_time">Snore Time</string>
     <string name="cumulative_duration">cumulative duration</string>
     <string name="sound_peak">Sound Peak</string>
     <string name="db_max">dB max</string>
     <string name="stop_and_save">Stop and Save</string>
-    <string name="no_recording">No recording in progress</string>
     <string name="place_phone_instruction">Place your phone on your nightstand and start tracking before sleep.</string>
     <string name="start_night_tracking">Start Night Tracking</string>
-    <string name="treatments_and_settings">Treatments &amp; Settings</string>
     <string name="add_treatment_desc">Add a treatment</string>
     <string name="your_medical_treatments">Your Medical Treatments</string>
     <string name="mic_sensitivity">Microphone Sensitivity</string>
@@ -60,9 +53,7 @@
     <string name="common_suggestions">Common suggestions:</string>
     <string name="save">Save</string>
     <string name="cancel">Cancel</string>
-    <string name="analytics_and_efficiency">Analytics &amp; Efficiency</string>
     <string name="detail_by_treatment">Detail by Treatment</string>
-    <string name="nights_history">Nights History</string>
     <string name="medical_impact">Medical Impact of Treatments</string>
     <string name="observed_reduction">Observed reduction in snoring</string>
     <string name="data_stabilizing">Data stabilizing</string>
@@ -80,13 +71,10 @@
     <!-- Session Detail -->
     <string name="screen_session_detail">Night Detail</string>
     <string name="night_detail">Night Detail</string>
-    <string name="noise_timeline">Noise Level Timeline</string>
     <string name="snore_threshold">Snore threshold</string>
     <string name="avg_db">Avg dB</string>
     <string name="max_db">Max dB</string>
     <string name="min_db">Min dB</string>
-    <string name="snore_episodes">Episodes</string>
-    <string name="snore_events_list">Snore Events</string>
     <string name="no_noise_data">No noise data recorded for this night.</string>
     <string name="session_not_found">Session not found</string>
 
@@ -102,17 +90,14 @@
     <string name="night_moderate">Moderate snoring</string>
     <string name="night_loud">Loud snoring</string>
     <string name="see_details">Details</string>
-    <string name="overview">Overview</string>
     <string name="nights_tracked">Nights tracked</string>
     <string name="avg_per_night">Avg / night</string>
-    <string name="best_night">Best night</string>
     <string name="minutes_value">%1$d min</string>
     <string name="hold_to_stop">Hold to stop &amp; save</string>
     <string name="hold_hint">Press and hold the button to end the night</string>
     <string name="listening">Listening…</string>
     <string name="level_quiet">Quiet</string>
     <string name="level_above_threshold">Above threshold</string>
-    <string name="tonight_with">Tonight: %1$s</string>
     <string name="tips_title">Before you sleep</string>
     <string name="tip_placement">Place the phone 30–60 cm from your head, microphone facing you.</string>
     <string name="tip_charger">Plug in the charger — recording runs all night.</string>
@@ -137,7 +122,6 @@
     <string name="peak_label">Peak</string>
     <string name="duration_label">Duration</string>
     <string name="time_in_bed">Time in bed</string>
-    <string name="threshold_line">Threshold %1$d dB</string>
     <string name="notif_channel_name">Sleep &amp; snore tracking</string>
     <string name="notif_channel_desc">Persistent notification while audio is analysed overnight</string>
     <string name="notif_title">Sleep tracking in progress</string>
@@ -178,9 +162,9 @@
     <string name="sound_other_noise">Other noise · ignored</string>
     <!-- Phase 3: audio clips -->
     <string name="clips_title">Snore recordings</string>
-    <string name="clips_desc">Save short clips of your loudest snores so you can listen back. They never leave this phone.</string>
+    <string name="clips_desc">Keep 30-second clips of the loudest moments of each night so you can listen back. They never leave this phone.</string>
     <string name="clips_consent_title">Save snore recordings?</string>
-    <string name="clips_consent_message">When a snore is detected, SleepLab keeps about 5 seconds of audio around it, up to 30 of the loudest per night. Clips stay on this phone only: they are excluded from backups, never uploaded, and deleted automatically after the period you choose. Other sounds are not saved unless they were mistaken for snoring.</string>
+    <string name="clips_consent_message">When a stretch of snoring is detected, SleepLab keeps 30 seconds of audio around its loudest moments, about 10 per night. Clips stay on this phone only: they are excluded from backups, never uploaded, and deleted automatically after the period you choose. Other sounds are not saved unless they were mistaken for snoring.</string>
     <string name="clips_consent_confirm">Turn on</string>
     <string name="clips_keep_for">Keep recordings for</string>
     <string name="clips_days">%1$d days</string>
@@ -190,7 +174,9 @@
     <string name="clips_delete_all_title">Delete all recordings?</string>
     <string name="clips_delete_all_message">Every saved snore clip will be removed. Your nights and statistics are kept.</string>
     <string name="play_clip">Play clip</string>
-    <string name="stop_clip">Stop clip</string>
+    <string name="pause_clip">Pause clip</string>
+    <string name="clip_position">Clip position</string>
+    <string name="clip_time_of">%1$s of %2$s</string>
     <string name="tracking_clips_on">Saving snore clips</string>
     <!-- Phase 4: bedtime -->
     <string name="bedtime_section">Bedtime</string>
@@ -238,7 +224,7 @@
     <string name="calendar_medium">10–30 min</string>
     <string name="calendar_high">&gt; 30 min</string>
     <string name="factors_title">What goes with more snoring</string>
-    <string name="factors_empty">Tag your nights with factors (alcohol, a cold…) on Home or in a night’s detail to see which ones go with more snoring.</string>
+    <string name="factors_empty">Tag your nights with factors (alcohol, a cold…) on Tonight or in a night’s report to see which ones go with more snoring.</string>
     <string name="factor_compare">%1$d vs %2$d min / night without it</string>
     <plurals name="factor_needs_nights">
         <item quantity="one">%1$d more night needed to compare</item>
@@ -262,4 +248,37 @@
     <string name="night_screen_desc">After 30 s without touching the phone during a night, show a dark clock. It also appears over the lock screen.</string>
     <string name="night_screen_recording">Recording · %1$s</string>
     <string name="night_screen_open_app">Open SleepLab</string>
+    <string name="no_snoring_detected">No snoring detected</string>
+    <string name="recordings_title">Listen to your night</string>
+    <string name="recordings_hint">The loudest moments, 30 seconds each. Tap a time to see it on the chart.</string>
+    <string name="peak_db">peak %1$d dB</string>
+    <string name="snores_detected">Snores</string>
+    <string name="technical_details">Technical details</string>
+    <string name="technical_details_hint">Levels are relative to this phone’s microphone, not calibrated dB.</string>
+    <string name="edit_factors">Edit</string>
+    <string name="done">Done</string>
+    <string name="no_factors_tagged">None tagged for this night</string>
+    <string name="clips_nudge_title">Hear your snoring</string>
+    <string name="clips_nudge_message">Turn on snore recordings to hear the loudest moments of your next night. Clips stay on this phone.</string>
+    <string name="clips_nudge_enable">Turn on</string>
+    <plurals name="snores_count">
+        <item quantity="one">%d snore</item>
+        <item quantity="other">%d snores</item>
+    </plurals>
+    <string name="screen_tonight">Tonight</string>
+    <string name="screen_nights">Nights</string>
+    <string name="screen_trends">Trends</string>
+    <string name="settings_title">Settings</string>
+    <string name="no_nights_title">No nights yet</string>
+    <string name="band_quiet">Quiet</string>
+    <string name="band_light">Light</string>
+    <string name="band_loud">Loud</string>
+    <string name="band_very_loud">Very loud</string>
+    <string name="time_snoring">Time snoring</string>
+    <string name="chart_hint">Touch or slide along the chart to see what happened at any moment of the night.</string>
+    <string name="quiet_at_time">Quiet · level %1$d dB</string>
+    <string name="no_clip_for_episode">No recording for this episode. Turn on snore recordings to hear the next ones.</string>
+    <string name="previous_night">Previous night</string>
+    <string name="next_night">Next night</string>
+    <string name="short_night_label">Short</string>
 </resources>

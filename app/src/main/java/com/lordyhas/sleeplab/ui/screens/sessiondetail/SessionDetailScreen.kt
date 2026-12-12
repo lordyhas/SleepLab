@@ -1,6 +1,27 @@
 package com.lordyhas.sleeplab.ui.screens.sessiondetail
 
-import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.Bed
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.graphics.vector.ImageVector
+import com.lordyhas.sleeplab.ui.components.color
+import com.lordyhas.sleeplab.ui.components.formatBandDuration
+import com.lordyhas.sleeplab.ui.util.NightTimeline
+import com.lordyhas.sleeplab.ui.util.NightTimelines
+import kotlinx.coroutines.launch
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.ui.res.pluralStringResource
+import com.lordyhas.sleeplab.data.local.entity.SleepSessionEntity
+import com.lordyhas.sleeplab.ui.components.IconBadge
+import com.lordyhas.sleeplab.ui.components.icon
+import com.lordyhas.sleeplab.ui.components.label
+import com.lordyhas.sleeplab.ui.util.SnoreEpisode
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.automirrored.filled.Notes
@@ -21,11 +42,9 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import com.lordyhas.sleeplab.ui.components.FactorPicker
 import com.lordyhas.sleeplab.ui.components.MorningRatingSelector
+import com.lordyhas.sleeplab.ui.components.ClipPlayer
+import com.lordyhas.sleeplab.ui.components.ClipPlayerView
 import com.lordyhas.sleeplab.ui.components.rememberClipPlayer
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Stop
-import androidx.compose.material3.FilledTonalIconButton
-import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -63,6 +82,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -81,6 +101,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.lordyhas.sleeplab.R
+import com.lordyhas.sleeplab.ui.screens.analytics.Insights
 import com.lordyhas.sleeplab.data.local.entity.NoiseSampleEntity
 import com.lordyhas.sleeplab.data.local.entity.SnoreEventEntity
 import com.lordyhas.sleeplab.ui.components.Dot
@@ -88,7 +109,10 @@ import com.lordyhas.sleeplab.ui.components.GaugeRing
 import com.lordyhas.sleeplab.ui.components.GlassCard
 import com.lordyhas.sleeplab.ui.components.MetricTile
 import com.lordyhas.sleeplab.ui.components.Pill
+import com.lordyhas.sleeplab.ui.components.labelRes
+import com.lordyhas.sleeplab.ui.util.SnoreBand
 import com.lordyhas.sleeplab.ui.components.SectionHeader
+import com.lordyhas.sleeplab.ui.theme.NightSkyTop
 import com.lordyhas.sleeplab.ui.theme.SleepIndigoLight
 import com.lordyhas.sleeplab.ui.theme.SleepTealAccent
 import com.lordyhas.sleeplab.ui.theme.SnoreHigh
@@ -102,14 +126,13 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-private const val CHART_MIN_DB = 20f
-private const val CHART_MAX_DB = 100f
-
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun SessionDetailScreen(
     sessionId: Int,
-    onNavigateBack: () -> Unit
+    onNavigateBack: () -> Unit,
+    /** Open another night in place of this one (previous / next arrows). */
+    onOpenNight: (Int) -> Unit = {}
 ) {
     val factory = remember(sessionId) {
         object : ViewModelProvider.Factory {
@@ -123,19 +146,37 @@ fun SessionDetailScreen(
     val uiState by viewModel.uiState.collectAsState()
     val factors by viewModel.factors.collectAsState()
     val nightFactorIds by viewModel.factorIds.collectAsState()
+    val showClipsNudge by viewModel.showClipsNudge.collectAsState()
     var showDeleteDialog by remember { mutableStateOf(false) }
     val clipPlayer = rememberClipPlayer()
     var showNoteDialog by remember { mutableStateOf(false) }
+    var showClipsConsent by remember { mutableStateOf(false) }
+    var editingFactors by rememberSaveable { mutableStateOf(false) }
+    var showTechnical by rememberSaveable { mutableStateOf(false) }
+    var selectedTime by rememberSaveable { mutableStateOf<Long?>(null) }
+    val listState = rememberLazyListState()
+    val scope = rememberCoroutineScope()
+    // The bar turns solid once content scrolls under it, so rows never mix with the title.
+    val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
+    // Named after the evening the night started, like the Nights list
+    val titleFormat = remember { SimpleDateFormat("EEE d MMM", Locale.getDefault()) }
 
     LaunchedEffect(uiState.isDeleted) {
         if (uiState.isDeleted) onNavigateBack()
     }
 
     Scaffold(
+        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         containerColor = Color.Transparent,
         topBar = {
             TopAppBar(
-                title = { Text(stringResource(R.string.night_detail), style = MaterialTheme.typography.titleLarge) },
+                title = {
+                    Text(
+                        uiState.session?.let { titleFormat.format(Date(it.startTime - Insights.NIGHT_OFFSET_MS)).replaceFirstChar { c -> c.titlecase() } }
+                            ?: stringResource(R.string.night_detail),
+                        style = MaterialTheme.typography.titleLarge
+                    )
+                },
                 navigationIcon = {
                     IconButton(onClick = onNavigateBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back))
@@ -143,12 +184,28 @@ fun SessionDetailScreen(
                 },
                 actions = {
                     if (uiState.session != null) {
+                        IconButton(
+                            onClick = { uiState.previousSessionId?.let(onOpenNight) },
+                            enabled = uiState.previousSessionId != null
+                        ) {
+                            Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = stringResource(R.string.previous_night))
+                        }
+                        IconButton(
+                            onClick = { uiState.nextSessionId?.let(onOpenNight) },
+                            enabled = uiState.nextSessionId != null
+                        ) {
+                            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = stringResource(R.string.next_night))
+                        }
                         IconButton(onClick = { showDeleteDialog = true }) {
                             Icon(Icons.Default.DeleteOutline, contentDescription = stringResource(R.string.delete_night))
                         }
                     }
                 },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent)
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = Color.Transparent,
+                    scrolledContainerColor = NightSkyTop
+                ),
+                scrollBehavior = scrollBehavior
             )
         }
     ) { padding ->
@@ -175,83 +232,13 @@ fun SessionDetailScreen(
             }
 
             else -> {
-                val dateFormat = remember { SimpleDateFormat("EEEE d MMMM", Locale.getDefault()) }
                 val timeFormat = remember { SimpleDateFormat("HH:mm", Locale.getDefault()) }
-                val display = session.scoreDisplay()
-                val score = display.value
+                val episodes = uiState.episodes
+                val timeline = uiState.timeline
+                val threshold = session.thresholdDb
 
-                LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(
-                        start = 20.dp,
-                        end = 20.dp,
-                        top = padding.calculateTopPadding() + 4.dp,
-                        bottom = 32.dp
-                    ),
-                    verticalArrangement = Arrangement.spacedBy(14.dp)
-                ) {
-                    item {
-                        GlassCard(modifier = Modifier.fillMaxWidth()) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        dateFormat.format(Date(session.startTime)).replaceFirstChar { it.titlecase() },
-                                        style = MaterialTheme.typography.titleLarge
-                                    )
-                                    Spacer(Modifier.height(4.dp))
-                                    Text(
-                                        "${timeFormat.format(Date(session.startTime))} → ${timeFormat.format(Date(session.endTime))}",
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                    Text(
-                                        formatDuration(sessionDurationSeconds(session.startTime, session.endTime)),
-                                        style = MaterialTheme.typography.headlineSmall,
-                                        color = MaterialTheme.colorScheme.onSurface
-                                    )
-                                    Spacer(Modifier.height(10.dp))
-                                    Pill(
-                                        text = uiState.treatmentName ?: stringResource(R.string.no_treatment),
-                                        color = if (uiState.treatmentName != null) SleepIndigoLight else MaterialTheme.colorScheme.onSurfaceVariant,
-                                        icon = Icons.Default.MedicalServices
-                                    )
-                                    Spacer(Modifier.height(8.dp))
-                                    Text(
-                                        session.noiseFloorDb?.let {
-                                            stringResource(R.string.detection_info_auto, it.toInt(), session.thresholdDb.toInt())
-                                        } ?: stringResource(R.string.detection_info_manual, session.thresholdDb.toInt()),
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                    if (display.isLegacy) {
-                                        Text(
-                                            stringResource(R.string.legacy_score_hint),
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.outline
-                                        )
-                                    }
-                                }
-                                GaugeRing(
-                                    progress = score / 100f,
-                                    color = display.color,
-                                    strokeWidth = 8.dp,
-                                    animationMillis = 900,
-                                    modifier = Modifier.size(96.dp)
-                                ) {
-                                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                        Text("${score.toInt()}", style = MaterialTheme.typography.headlineSmall)
-                                        Text(
-                                            stringResource(display.labelRes),
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-
-                    item {
+                val morningCard: LazyListScope.() -> Unit = {
+                    item(key = "morning") {
                         GlassCard(modifier = Modifier.fillMaxWidth()) {
                             Text(stringResource(R.string.morning_rating_label), style = MaterialTheme.typography.titleSmall)
                             Spacer(Modifier.height(8.dp))
@@ -263,73 +250,40 @@ fun SessionDetailScreen(
                             HorizontalDivider(color = Color.White.copy(alpha = 0.06f))
                             Spacer(Modifier.height(4.dp))
                             NoteRow(note = session.note, onEdit = { showNoteDialog = true })
-                            HorizontalDivider(color = Color.White.copy(alpha = 0.06f))
-                            Spacer(Modifier.height(12.dp))
-                            Text(stringResource(R.string.night_factors), style = MaterialTheme.typography.titleSmall)
-                            Spacer(Modifier.height(8.dp))
-                            FactorPicker(
-                                factors = factors,
-                                selectedIds = nightFactorIds,
-                                onToggle = viewModel::toggleFactor,
-                                onAddCustom = viewModel::addCustomFactor
-                            )
                         }
                     }
+                }
 
-                    item {
-                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                MetricTile(
-                                    modifier = Modifier.weight(1f),
-                                    label = stringResource(R.string.avg_db),
-                                    value = "${uiState.averageDb.toInt()}",
-                                    icon = Icons.AutoMirrored.Filled.ShowChart,
-                                    tint = SleepTealAccent
-                                )
-                                MetricTile(
-                                    modifier = Modifier.weight(1f),
-                                    label = stringResource(R.string.max_db),
-                                    value = "${uiState.maxDb.toInt()}",
-                                    icon = Icons.AutoMirrored.Filled.VolumeUp,
-                                    tint = SnoreHigh
-                                )
-                            }
-                            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                MetricTile(
-                                    modifier = Modifier.weight(1f),
-                                    label = stringResource(R.string.min_db),
-                                    value = "${uiState.minDb.toInt()}",
-                                    icon = Icons.AutoMirrored.Filled.VolumeDown,
-                                    tint = SnoreLow
-                                )
-                                MetricTile(
-                                    modifier = Modifier.weight(1f),
-                                    label = stringResource(R.string.snore_episodes),
-                                    value = "${uiState.snoreEventCount}",
-                                    caption = formatDuration(session.totalSnoreDurationSeconds.toLong()),
-                                    icon = Icons.Default.GraphicEq,
-                                    tint = SnoreMedium
-                                )
-                            }
-                        }
-                    }
-
-                    item {
+                LazyColumn(
+                    state = listState,
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(
+                        start = 20.dp,
+                        end = 20.dp,
+                        top = padding.calculateTopPadding() + 4.dp,
+                        bottom = 32.dp
+                    ),
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    // The night first: the picture answers "how was it?" before any number.
+                    item(key = "chart") {
                         GlassCard(modifier = Modifier.fillMaxWidth()) {
-                            Text(stringResource(R.string.noise_timeline), style = MaterialTheme.typography.titleSmall)
-                            Spacer(Modifier.height(4.dp))
-                            Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                                LegendItem(SleepTealAccent, stringResource(R.string.db_spl))
-                                LegendItem(SnoreHigh.copy(alpha = 0.6f), stringResource(R.string.snoring_title))
+                            Row(modifier = Modifier.fillMaxWidth()) {
+                                Text(
+                                    timeFormat.format(Date(session.startTime)),
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                Text(
+                                    timeFormat.format(Date(session.endTime)),
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
                             }
-                            Spacer(Modifier.height(14.dp))
-                            if (uiState.noiseSamples.isEmpty()) {
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .height(120.dp),
-                                    contentAlignment = Alignment.Center
-                                ) {
+                            Spacer(Modifier.height(10.dp))
+                            if (timeline == null || timeline.slots.isEmpty()) {
+                                Box(ChartPlaceholderModifier, contentAlignment = Alignment.Center) {
                                     Text(
                                         stringResource(R.string.no_noise_data),
                                         style = MaterialTheme.typography.bodyMedium,
@@ -337,43 +291,137 @@ fun SessionDetailScreen(
                                     )
                                 }
                             } else {
-                                NightTimelineChart(
-                                    noiseSamples = uiState.noiseSamples,
-                                    snoreEvents = uiState.snoreEvents,
-                                    sessionStartTime = session.startTime,
-                                    sessionEndTime = session.endTime,
-                                    thresholdDb = session.thresholdDb,
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .height(200.dp)
+                                NightIntensityChart(
+                                    timeline = timeline,
+                                    selectedTime = selectedTime,
+                                    onSelect = { selectedTime = it },
+                                    modifier = ChartPlaceholderModifier
+                                )
+                                Spacer(Modifier.height(14.dp))
+                                BandLegend(timeline)
+                                Spacer(Modifier.height(14.dp))
+                                HorizontalDivider(color = Color.White.copy(alpha = 0.06f))
+                                MomentPanel(
+                                    selectedTime = selectedTime,
+                                    timeline = timeline,
+                                    episodes = episodes,
+                                    threshold = threshold,
+                                    timeFormat = timeFormat,
+                                    clipPlayer = clipPlayer
                                 )
                             }
                         }
                     }
 
-                    if (uiState.snoreEvents.isNotEmpty()) {
-                        item {
-                            Spacer(Modifier.height(4.dp))
-                            SectionHeader(stringResource(R.string.snore_events_list))
+                    item(key = "summary") {
+                        NightSummaryCard(
+                            session = session,
+                            snoringSeconds = timeline?.snoringSeconds ?: session.totalSnoreDurationSeconds.toLong(),
+                            treatmentName = uiState.treatmentName
+                        )
+                    }
+
+                    // Not rated yet: ask right away, it is what the morning visit is for.
+                    if (session.morningRating == null) morningCard()
+
+                    if (showClipsNudge && episodes.isNotEmpty()) {
+                        item(key = "clipsNudge") {
+                            ClipsNudgeCard(
+                                onEnable = { showClipsConsent = true },
+                                onDismiss = viewModel::dismissClipsNudge
+                            )
                         }
-                        item {
+                    }
+
+                    // A few loud moments to listen to, not a log of every snore: hearing it is
+                    // what tells someone how their night sounded.
+                    val recordings = uiState.recordings
+                    if (recordings.isNotEmpty()) {
+                        item(key = "recordingsHeader") {
+                            Spacer(Modifier.height(4.dp))
+                            SectionHeader(stringResource(R.string.recordings_title))
+                            Text(
+                                stringResource(R.string.recordings_hint),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        item(key = "recordings") {
                             GlassCard(
                                 modifier = Modifier.fillMaxWidth(),
                                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp)
                             ) {
-                                uiState.snoreEvents.forEachIndexed { index, event ->
-                                    if (index > 0) {
-                                        HorizontalDivider(color = Color.White.copy(alpha = 0.06f))
-                                    }
-                                    SnoreEventRow(
+                                recordings.forEachIndexed { index, event ->
+                                    if (index > 0) HorizontalDivider(color = Color.White.copy(alpha = 0.06f))
+                                    RecordingRow(
                                         event = event,
+                                        band = NightTimelines.bandFor(event.amplitude, threshold),
                                         time = timeFormat.format(Date(event.timestamp)),
-                                        isPlaying = event.clipPath != null && clipPlayer.playingPath == event.clipPath,
-                                        onPlay = { event.clipPath?.let(clipPlayer::toggle) }
+                                        clipPlayer = clipPlayer,
+                                        // Show it on the chart and scroll up to it
+                                        onClick = {
+                                            selectedTime = event.timestamp
+                                            scope.launch { listState.animateScrollToItem(0) }
+                                        }
                                     )
                                 }
                             }
                         }
+                    }
+
+                    if (session.morningRating != null) morningCard()
+
+                    item(key = "factors") {
+                        GlassCard(modifier = Modifier.fillMaxWidth()) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    stringResource(R.string.night_factors),
+                                    style = MaterialTheme.typography.titleSmall,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                TextButton(onClick = { editingFactors = !editingFactors }) {
+                                    Text(stringResource(if (editingFactors) R.string.done else R.string.edit_factors))
+                                }
+                            }
+                            if (editingFactors) {
+                                FactorPicker(
+                                    factors = factors,
+                                    selectedIds = nightFactorIds,
+                                    onToggle = viewModel::toggleFactor,
+                                    onAddCustom = viewModel::addCustomFactor
+                                )
+                            } else {
+                                val selected = factors.filter { it.id in nightFactorIds }
+                                if (selected.isEmpty()) {
+                                    Text(
+                                        stringResource(R.string.no_factors_tagged),
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                } else {
+                                    FlowRow(
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        selected.forEach { factor ->
+                                            Pill(text = factor.label(), color = SleepIndigoLight, icon = factor.icon())
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    item(key = "technical") {
+                        TechnicalDetailsCard(
+                            expanded = showTechnical,
+                            onToggle = { showTechnical = !showTechnical },
+                            session = session,
+                            averageDb = uiState.averageDb,
+                            maxDb = uiState.maxDb,
+                            minDb = uiState.minDb,
+                            snoreCount = uiState.snoreEventCount
+                        )
                     }
                 }
             }
@@ -404,6 +452,25 @@ fun SessionDetailScreen(
         )
     }
 
+    if (showClipsConsent) {
+        // Same consent as in settings: recordings stay opt-in.
+        AlertDialog(
+            onDismissRequest = { showClipsConsent = false },
+            icon = { Icon(Icons.Default.GraphicEq, contentDescription = null) },
+            title = { Text(stringResource(R.string.clips_consent_title)) },
+            text = { Text(stringResource(R.string.clips_consent_message)) },
+            confirmButton = {
+                Button(onClick = {
+                    showClipsConsent = false
+                    viewModel.enableClips()
+                }) { Text(stringResource(R.string.clips_consent_confirm)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showClipsConsent = false }) { Text(stringResource(R.string.cancel)) }
+            }
+        )
+    }
+
     if (showNoteDialog) {
         NoteDialog(
             initial = uiState.session?.note.orEmpty(),
@@ -413,6 +480,300 @@ fun SessionDetailScreen(
                 showNoteDialog = false
             }
         )
+    }
+}
+
+/**
+ * What happened at the moment picked on the chart: the snoring episode there (with its player
+ * when a clip was kept), or that the room was quiet. Before any pick, a hint that the chart can be explored.
+ */
+@Composable
+private fun MomentPanel(
+    selectedTime: Long?,
+    timeline: NightTimeline,
+    episodes: List<SnoreEpisode>,
+    threshold: Float,
+    timeFormat: SimpleDateFormat,
+    clipPlayer: ClipPlayer
+) {
+    if (selectedTime == null) {
+        Text(
+            stringResource(R.string.chart_hint),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = 12.dp)
+        )
+        return
+    }
+    // The episode under the finger, or one within 2 min so short ones are easy to hit
+    val episode = episodes.firstOrNull { selectedTime in it.startTime..it.endTime }
+        ?: episodes.minByOrNull { minOf(kotlin.math.abs(it.startTime - selectedTime), kotlin.math.abs(it.endTime - selectedTime)) }
+            ?.takeIf { minOf(kotlin.math.abs(it.startTime - selectedTime), kotlin.math.abs(it.endTime - selectedTime)) < 2 * 60_000L }
+
+    Column(modifier = Modifier.padding(top = 8.dp)) {
+        Text(
+            timeFormat.format(Date(selectedTime)),
+            style = MaterialTheme.typography.titleMedium
+        )
+        if (episode != null) {
+            EpisodeRow(
+                episode = episode,
+                color = NightTimelines.bandFor(episode.peakDb, threshold).color(),
+                timeRange = timeRange(timeFormat.format(Date(episode.startTime)), timeFormat.format(Date(episode.endTime))),
+                clipPlayer = clipPlayer
+            )
+            if (episode.clipPath == null) {
+                Text(
+                    stringResource(R.string.no_clip_for_episode),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.outline
+                )
+            }
+        } else {
+            val slot = timeline.slots.firstOrNull { selectedTime < it.endTime }
+            Text(
+                stringResource(R.string.quiet_at_time, (slot?.level ?: 0f).toInt()),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(vertical = 8.dp)
+            )
+        }
+    }
+}
+
+/** Time in bed, time snoring and the score: the numbers behind the chart. */
+@Composable
+private fun NightSummaryCard(
+    session: SleepSessionEntity,
+    snoringSeconds: Long,
+    treatmentName: String?
+) {
+    val display = session.scoreDisplay()
+    val score = display.value
+    val nightSeconds = sessionDurationSeconds(session.startTime, session.endTime)
+
+    GlassCard(modifier = Modifier.fillMaxWidth()) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                SummaryLine(
+                    icon = Icons.Default.Bed,
+                    tint = SleepIndigoLight,
+                    label = stringResource(R.string.time_in_bed),
+                    value = formatDuration(nightSeconds)
+                )
+                SummaryLine(
+                    icon = Icons.Default.GraphicEq,
+                    tint = SnoreMedium,
+                    label = stringResource(R.string.time_snoring),
+                    value = if (snoringSeconds == 0L) stringResource(R.string.no_snoring_detected)
+                    else "${formatBandDuration(snoringSeconds)} · ${nightShare(snoringSeconds, nightSeconds)}"
+                )
+            }
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                GaugeRing(
+                    progress = score / 100f,
+                    color = display.color,
+                    strokeWidth = 10.dp,
+                    animationMillis = 900,
+                    modifier = Modifier.size(104.dp)
+                ) {
+                    Text("${score.toInt()}", style = MaterialTheme.typography.displaySmall)
+                }
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    stringResource(display.labelRes),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+        Spacer(Modifier.height(14.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Pill(text = stringResource(display.levelRes), color = display.color)
+            Pill(
+                text = treatmentName ?: stringResource(R.string.no_treatment),
+                color = if (treatmentName != null) SleepIndigoLight else MaterialTheme.colorScheme.onSurfaceVariant,
+                icon = Icons.Default.MedicalServices
+            )
+        }
+    }
+}
+
+@Composable
+private fun SummaryLine(icon: ImageVector, tint: Color, label: String, value: String) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        IconBadge(icon = icon, tint = tint, size = 40.dp)
+        Spacer(Modifier.width(12.dp))
+        Column {
+            Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(value, style = MaterialTheme.typography.titleMedium)
+        }
+    }
+}
+
+/** "01:04 – 01:29", or just "01:03" when the episode starts and ends in the same minute. */
+private fun timeRange(start: String, end: String) = if (start == end) start else "$start – $end"
+
+/** "12%", or "<1%" so a few minutes of snoring never reads as zero. */
+internal fun nightShare(snoreSeconds: Long, nightSeconds: Long): String {
+    if (nightSeconds <= 0) return "0%"
+    val percent = snoreSeconds * 100.0 / nightSeconds
+    return if (snoreSeconds > 0 && percent < 1.0) "<1%" else "${percent.toInt()}%"
+}
+
+@Composable
+private fun ClipsNudgeCard(onEnable: () -> Unit, onDismiss: () -> Unit) {
+    GlassCard(modifier = Modifier.fillMaxWidth()) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconBadge(icon = Icons.Default.GraphicEq, tint = SnoreMedium)
+            Spacer(Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(stringResource(R.string.clips_nudge_title), style = MaterialTheme.typography.titleSmall)
+                Text(
+                    stringResource(R.string.clips_nudge_message),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.not_now)) }
+            Spacer(Modifier.width(4.dp))
+            Button(onClick = onEnable) { Text(stringResource(R.string.clips_nudge_enable)) }
+        }
+    }
+}
+
+/** dB values and detection settings: useful to check the detector, not to read the night. */
+@Composable
+private fun TechnicalDetailsCard(
+    expanded: Boolean,
+    onToggle: () -> Unit,
+    session: SleepSessionEntity,
+    averageDb: Float,
+    maxDb: Float,
+    minDb: Float,
+    snoreCount: Int
+) {
+    GlassCard(modifier = Modifier.fillMaxWidth(), contentPadding = PaddingValues(0.dp)) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable(onClick = onToggle)
+                .padding(horizontal = 18.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                stringResource(R.string.technical_details),
+                style = MaterialTheme.typography.titleSmall,
+                modifier = Modifier.weight(1f)
+            )
+            Icon(
+                if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        if (expanded) {
+            Column(
+                modifier = Modifier.padding(start = 18.dp, end = 18.dp, bottom = 18.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Text(
+                    session.noiseFloorDb?.let {
+                        stringResource(R.string.detection_info_auto, it.toInt(), session.thresholdDb.toInt())
+                    } ?: stringResource(R.string.detection_info_manual, session.thresholdDb.toInt()),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    MetricTile(
+                        modifier = Modifier.weight(1f),
+                        label = stringResource(R.string.avg_db),
+                        value = "${averageDb.toInt()}",
+                        icon = Icons.AutoMirrored.Filled.ShowChart,
+                        tint = SleepTealAccent
+                    )
+                    MetricTile(
+                        modifier = Modifier.weight(1f),
+                        label = stringResource(R.string.max_db),
+                        value = "${maxDb.toInt()}",
+                        icon = Icons.AutoMirrored.Filled.VolumeUp,
+                        tint = SnoreHigh
+                    )
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    MetricTile(
+                        modifier = Modifier.weight(1f),
+                        label = stringResource(R.string.min_db),
+                        value = "${minDb.toInt()}",
+                        icon = Icons.AutoMirrored.Filled.VolumeDown,
+                        tint = SnoreLow
+                    )
+                    MetricTile(
+                        modifier = Modifier.weight(1f),
+                        label = stringResource(R.string.snores_detected),
+                        value = "$snoreCount",
+                        icon = Icons.Default.GraphicEq,
+                        tint = SnoreMedium
+                    )
+                }
+                Text(
+                    stringResource(R.string.technical_details_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.outline
+                )
+                if (session.scoreDisplay().isLegacy) {
+                    Text(
+                        stringResource(R.string.legacy_score_hint),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.outline
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** One snoring episode; with a clip, its player sits under the times (voice-message style). */
+@Composable
+private fun EpisodeRow(
+    episode: SnoreEpisode,
+    color: Color,
+    timeRange: String,
+    clipPlayer: ClipPlayer,
+    onClick: (() -> Unit)? = null
+) {
+    val clip = episode.clipPath
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+            .padding(vertical = if (clip != null) 10.dp else 12.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Dot(color = color, size = 10.dp)
+            Spacer(Modifier.width(14.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(timeRange, style = MaterialTheme.typography.titleSmall)
+                Text(
+                    "${formatDuration(episode.durationMs / 1000)} · " +
+                        pluralStringResource(R.plurals.snores_count, episode.snoreCount, episode.snoreCount),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            Text(
+                stringResource(R.string.peak_db, episode.peakDb.toInt()),
+                style = MaterialTheme.typography.labelLarge,
+                color = color
+            )
+        }
+        if (clip != null) {
+            Spacer(Modifier.height(8.dp))
+            ClipPlayerView(player = clipPlayer, path = clip, color = color)
+        }
     }
 }
 
@@ -485,190 +846,29 @@ private fun NoteDialog(initial: String, onDismiss: () -> Unit, onSave: (String) 
     )
 }
 
+/** One recorded moment: its time and loudness, the player under it (voice-message style). */
 @Composable
-private fun LegendItem(color: Color, label: String) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Dot(color = color)
-        Spacer(Modifier.width(6.dp))
-        Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    }
-}
-
-@Composable
-private fun SnoreEventRow(event: SnoreEventEntity, time: String, isPlaying: Boolean, onPlay: () -> Unit) {
-    val color = snoreLevelColor(event.amplitude)
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = if (event.clipPath != null) 4.dp else 12.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        if (event.clipPath != null) {
-            FilledTonalIconButton(
-                onClick = onPlay,
-                modifier = Modifier.size(40.dp),
-                colors = IconButtonDefaults.filledTonalIconButtonColors(
-                    containerColor = color.copy(alpha = 0.16f),
-                    contentColor = color
-                )
-            ) {
-                Icon(
-                    if (isPlaying) Icons.Default.Stop else Icons.Default.PlayArrow,
-                    contentDescription = stringResource(if (isPlaying) R.string.stop_clip else R.string.play_clip)
-                )
-            }
-            Spacer(Modifier.width(8.dp))
-        } else {
-            Dot(color = color, size = 10.dp)
-            Spacer(Modifier.width(12.dp))
-        }
-        Text(time, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
-        Text(
-            formatDuration(event.durationSeconds.toLong()),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        Spacer(Modifier.width(16.dp))
-        Text(
-            "${event.amplitude.toInt()} dB",
-            style = MaterialTheme.typography.labelLarge,
-            color = color,
-            modifier = Modifier.width(56.dp),
-            textAlign = androidx.compose.ui.text.style.TextAlign.End
-        )
-    }
-}
-
-@Composable
-private fun NightTimelineChart(
-    noiseSamples: List<NoiseSampleEntity>,
-    snoreEvents: List<SnoreEventEntity>,
-    sessionStartTime: Long,
-    sessionEndTime: Long,
-    thresholdDb: Float,
-    modifier: Modifier = Modifier
+private fun RecordingRow(
+    event: SnoreEventEntity,
+    band: SnoreBand,
+    time: String,
+    clipPlayer: ClipPlayer,
+    onClick: () -> Unit
 ) {
-    if (noiseSamples.isEmpty() || sessionEndTime <= sessionStartTime) return
-
-    val timeFormat = remember { SimpleDateFormat("HH:mm", Locale.getDefault()) }
-    val textMeasurer = rememberTextMeasurer()
-    val labelStyle = TextStyle(fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    // Only samples where the threshold changed, as (timestamp, threshold)
-    val thresholdSteps = remember(noiseSamples) {
-        noiseSamples.mapNotNull { s -> s.thresholdDb?.let { s.timestamp to it } }
-            .fold(mutableListOf<Pair<Long, Float>>()) { acc, step ->
-                if (acc.lastOrNull()?.second != step.second) acc += step
-                acc
-            }
-    }
-    val finalThreshold = thresholdSteps.lastOrNull()?.second ?: thresholdDb
-    val thresholdLabel = stringResource(R.string.threshold_line, finalThreshold.toInt())
-    val gridColor = Color.White.copy(alpha = 0.07f)
-
-    Canvas(modifier = modifier) {
-        val axisWidth = 26.dp.toPx()
-        val bottomLabelHeight = 18.dp.toPx()
-        val left = axisWidth
-        val width = size.width - axisWidth
-        val height = size.height - bottomLabelHeight
-        val durationMs = (sessionEndTime - sessionStartTime).toFloat()
-
-        fun xFor(timestamp: Long) = left + ((timestamp - sessionStartTime) / durationMs).coerceIn(0f, 1f) * width
-        fun yFor(db: Float) = height - ((db - CHART_MIN_DB) / (CHART_MAX_DB - CHART_MIN_DB)).coerceIn(0f, 1f) * height
-
-        // Y gridlines
-        listOf(40f, 60f, 80f).forEach { db ->
-            val y = yFor(db)
-            drawLine(gridColor, Offset(left, y), Offset(size.width, y), strokeWidth = 1.dp.toPx())
-            val label = textMeasurer.measure("${db.toInt()}", labelStyle)
-            drawText(label, topLeft = Offset(0f, y - label.size.height / 2f))
+    val clip = event.clipPath ?: return
+    val color = band.color()
+    Column(modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp)) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(MaterialTheme.shapes.small)
+                .clickable(onClick = onClick),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(time, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+            Pill(text = stringResource(band.labelRes()), color = color)
         }
-
-        // Snore events as translucent bands
-        snoreEvents.forEach { event ->
-            val x = xFor(event.timestamp)
-            val bandWidth = ((event.durationSeconds * 1000f) / durationMs * width).coerceAtLeast(2.dp.toPx())
-            drawRect(
-                color = SnoreHigh.copy(alpha = 0.22f),
-                topLeft = Offset(x, 0f),
-                size = Size(bandWidth, height)
-            )
-        }
-
-        // Threshold: stepped when the adaptive floor moved it during the night, flat otherwise
-        val thresholdPath = Path()
-        if (thresholdSteps.isEmpty()) {
-            thresholdPath.moveTo(left, yFor(thresholdDb))
-            thresholdPath.lineTo(size.width, yFor(thresholdDb))
-        } else {
-            var y = yFor(thresholdSteps.first().second)
-            thresholdPath.moveTo(left, y)
-            thresholdSteps.forEach { (timestamp, value) ->
-                val x = xFor(timestamp)
-                thresholdPath.lineTo(x, y)
-                y = yFor(value)
-                thresholdPath.lineTo(x, y)
-            }
-            thresholdPath.lineTo(size.width, y)
-        }
-        drawPath(
-            path = thresholdPath,
-            color = Color.White.copy(alpha = 0.35f),
-            style = Stroke(
-                width = 1.dp.toPx(),
-                pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 8f))
-            )
-        )
-        val thresholdY = yFor(finalThreshold)
-        val thresholdText = textMeasurer.measure(thresholdLabel, labelStyle)
-        drawText(
-            thresholdText,
-            topLeft = Offset(size.width - thresholdText.size.width, thresholdY - thresholdText.size.height - 2.dp.toPx())
-        )
-
-        // Noise line + gradient fill
-        val path = Path()
-        val firstX = xFor(noiseSamples.first().timestamp)
-        var lastX = firstX
-        noiseSamples.forEachIndexed { index, sample ->
-            val x = xFor(sample.timestamp)
-            val y = yFor(sample.decibelLevel)
-            if (index == 0) path.moveTo(x, y) else path.lineTo(x, y)
-            lastX = x
-        }
-        val fillPath = Path().apply {
-            addPath(path)
-            lineTo(lastX, height)
-            lineTo(firstX, height)
-            close()
-        }
-        drawPath(
-            path = fillPath,
-            brush = Brush.verticalGradient(
-                colors = listOf(SleepTealAccent.copy(alpha = 0.35f), Color.Transparent),
-                startY = 0f,
-                endY = height
-            )
-        )
-        drawPath(
-            path = path,
-            color = SleepTealAccent,
-            style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
-        )
-
-        // X labels: start, middle, end
-        listOf(
-            sessionStartTime,
-            sessionStartTime + (sessionEndTime - sessionStartTime) / 2,
-            sessionEndTime
-        ).forEachIndexed { index, ts ->
-            val label = textMeasurer.measure(timeFormat.format(Date(ts)), labelStyle)
-            val x = when (index) {
-                0 -> left
-                2 -> size.width - label.size.width
-                else -> xFor(ts) - label.size.width / 2f
-            }
-            drawText(label, topLeft = Offset(x, height + 4.dp.toPx()))
-        }
+        Spacer(Modifier.height(8.dp))
+        ClipPlayerView(player = clipPlayer, path = clip, color = color)
     }
 }
