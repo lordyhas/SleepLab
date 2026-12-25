@@ -24,6 +24,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Paint
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
@@ -50,21 +60,31 @@ internal fun chartDbRange(values: List<Float>): Pair<Float, Float> {
     return low to high
 }
 
+/** One point of the curve: where it is and the colour of the night there. */
+private class CurvePoint(val x: Float, val y: Float, val color: Color)
+
+/** Snoring rises to its level; quiet stays a low line so the eye goes to the snoring. */
+private const val QUIET_CAP = 0.16f
+
 /**
- * The whole night at a glance: one bar per slice, coloured by how loud the snoring was (slate when
- * quiet). Touch or slide along it to pick a moment; [onSelect] gets the time under the finger.
+ * The whole night at a glance: a smooth curve of the night's loudness, low and slate while quiet,
+ * rising and taking the colour of the snoring (green, amber, red) where it happened, with a fill
+ * that fades downwards. [markers] (the recordings) are dots on the curve. Touch or slide along it
+ * to pick a moment; [onSelect] gets the time under the finger.
  */
 @Composable
 fun NightIntensityChart(
     timeline: NightTimeline,
     selectedTime: Long?,
     onSelect: (Long) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    markers: List<Long> = emptyList()
 ) {
     val textMeasurer = rememberTextMeasurer()
     val labelStyle = TextStyle(fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    val gridColor = Color.White.copy(alpha = 0.06f)
+    val gridColor = Color.White.copy(alpha = 0.05f)
     val markerColor = MaterialTheme.colorScheme.primary
+    val surface = Color(0xFF0B1022)
     val (minDb, maxDb) = remember(timeline) { chartDbRange(timeline.slots.map { it.level }) }
     val currentOnSelect by rememberUpdatedState(onSelect)
     val start = timeline.startTime
@@ -88,28 +108,80 @@ fun NightIntensityChart(
     ) {
         val labelHeight = 20.dp.toPx()
         val chartHeight = size.height - labelHeight
-        val markerSpace = 10.dp.toPx()
-        val barsHeight = chartHeight - markerSpace
+        val top = 12.dp.toPx()
+        val plotHeight = chartHeight - top
         fun xFor(t: Long) = (t - start).toFloat() / span * size.width
-        fun hFor(level: Float) = ((level - minDb) / (maxDb - minDb)).coerceIn(0.04f, 1f) * barsHeight
+        fun yFor(level: Float, band: SnoreBand): Float {
+            val f = ((level - minDb) / (maxDb - minDb)).coerceIn(0.03f, 1f)
+            return chartHeight - plotHeight * (if (band == SnoreBand.QUIET) f.coerceAtMost(QUIET_CAP) else f)
+        }
 
-        // Two faint guides, like the hour grid of a chart
+        // Faint guides
         listOf(0.4f, 0.75f).forEach { f ->
-            val y = chartHeight - barsHeight * f
+            val y = chartHeight - plotHeight * f
             drawLine(gridColor, Offset(0f, y), Offset(size.width, y), strokeWidth = 1.dp.toPx())
         }
 
-        // One bar per ~2 px: dense enough to look continuous, loudest moment kept per bar
-        val buckets = timeline.buckets((size.width / 2.dp.toPx()).toInt().coerceAtLeast(1))
-        buckets.forEach { slot ->
-            val x = xFor(slot.startTime)
-            val w = (xFor(slot.endTime) - x).coerceAtLeast(1f)
-            val h = if (slot.band == SnoreBand.QUIET) hFor(slot.level).coerceAtMost(barsHeight * 0.22f) else hFor(slot.level)
-            drawRect(
-                color = if (slot.band == SnoreBand.QUIET) QuietBandColor else slot.band.color(),
-                topLeft = Offset(x, chartHeight - h),
-                size = Size(w + 0.5f, h)
+        // About one point every 3.5 dp: smooth, yet a 1 min stretch of snoring still shows
+        val buckets = timeline.buckets((size.width / 3.5.dp.toPx()).toInt().coerceAtLeast(2))
+        if (buckets.isEmpty()) return@Canvas
+        val points = buckets.map { slot ->
+            CurvePoint(
+                x = (xFor(slot.startTime) + xFor(slot.endTime)) / 2f,
+                y = yFor(slot.level, slot.band),
+                color = if (slot.band == SnoreBand.QUIET) QuietBandColor else slot.band.color()
             )
+        }.let { listOf(CurvePoint(0f, it.first().y, it.first().color)) + it + CurvePoint(size.width, it.last().y, it.last().color) }
+
+        // Midpoint quadratic smoothing: soft curve that never overshoots the data
+        val line = Path().apply {
+            moveTo(points[0].x, points[0].y)
+            for (i in 1 until points.size - 1) {
+                val mx = (points[i].x + points[i + 1].x) / 2f
+                val my = (points[i].y + points[i + 1].y) / 2f
+                quadraticTo(points[i].x, points[i].y, mx, my)
+            }
+            lineTo(points.last().x, points.last().y)
+        }
+        val fill = Path().apply {
+            addPath(line)
+            lineTo(size.width, chartHeight)
+            lineTo(0f, chartHeight)
+            close()
+        }
+        // Colour follows the night along x; neighbouring bands blend into each other
+        val stops = points.map { (it.x / size.width).coerceIn(0f, 1f) to it.color }.toTypedArray()
+        val alongNight = Brush.horizontalGradient(*stops, startX = 0f, endX = size.width)
+
+        // Fill, faded towards the bottom through a mask on its own layer
+        drawIntoCanvas { canvas ->
+            canvas.saveLayer(Rect(0f, 0f, size.width, chartHeight), Paint())
+            drawPath(fill, alongNight, alpha = 0.28f)
+            drawRect(
+                Brush.verticalGradient(0f to Color.Black, 0.85f to Color.Transparent, startY = top, endY = chartHeight),
+                size = Size(size.width, chartHeight),
+                blendMode = BlendMode.DstIn
+            )
+            canvas.restore()
+        }
+        drawPath(line, alongNight, style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
+
+        fun curveYAt(x: Float): Float {
+            val i = points.indexOfFirst { it.x >= x }
+            if (i <= 0) return points.first().y
+            val a = points[i - 1]
+            val b = points[i]
+            val t = if (b.x > a.x) (x - a.x) / (b.x - a.x) else 0f
+            return a.y + (b.y - a.y) * t
+        }
+        fun colorAt(x: Float): Color = points.minBy { kotlin.math.abs(it.x - x) }.color
+
+        // Recordings: small rings on the curve
+        markers.forEach { t ->
+            val x = xFor(t)
+            val y = curveYAt(x)
+            drawCircle(colorAt(x), radius = 4.dp.toPx(), center = Offset(x, y))
+            drawCircle(surface, radius = 2.dp.toPx(), center = Offset(x, y))
         }
 
         // Hour ticks, thinned on long nights so the labels never touch
@@ -131,14 +203,18 @@ fun NightIntensityChart(
             cal.add(Calendar.HOUR_OF_DAY, 1)
         }
 
-        // Selected moment: a line with a dot on top of the bar under it
+        // Selected moment: a soft line and a dot riding the curve
         if (selectedTime != null) {
             val x = xFor(selectedTime)
-            val slot = timeline.slots.firstOrNull { selectedTime < it.endTime } ?: timeline.slots.lastOrNull()
-            val h = slot?.let { if (it.band == SnoreBand.QUIET) hFor(it.level).coerceAtMost(barsHeight * 0.22f) else hFor(it.level) } ?: 0f
-            drawLine(markerColor, Offset(x, 0f), Offset(x, chartHeight), strokeWidth = 1.5.dp.toPx())
-            drawCircle(markerColor, radius = 5.dp.toPx(), center = Offset(x, chartHeight - h))
-            drawCircle(Color(0xFF0B1022), radius = 2.5.dp.toPx(), center = Offset(x, chartHeight - h))
+            val y = curveYAt(x)
+            drawLine(
+                markerColor.copy(alpha = 0.6f), Offset(x, 0f), Offset(x, chartHeight),
+                strokeWidth = 1.dp.toPx(),
+                pathEffect = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 4.dp.toPx()))
+            )
+            drawCircle(markerColor.copy(alpha = 0.25f), radius = 10.dp.toPx(), center = Offset(x, y))
+            drawCircle(markerColor, radius = 5.dp.toPx(), center = Offset(x, y))
+            drawCircle(surface, radius = 2.5.dp.toPx(), center = Offset(x, y))
         }
     }
 }
