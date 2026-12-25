@@ -295,7 +295,8 @@ fun SessionDetailScreen(
                                     timeline = timeline,
                                     selectedTime = selectedTime,
                                     onSelect = { selectedTime = it },
-                                    modifier = ChartPlaceholderModifier
+                                    modifier = ChartPlaceholderModifier,
+                                    markers = uiState.recordings.map { it.timestamp }
                                 )
                                 Spacer(Modifier.height(14.dp))
                                 BandLegend(timeline)
@@ -305,6 +306,7 @@ fun SessionDetailScreen(
                                     selectedTime = selectedTime,
                                     timeline = timeline,
                                     episodes = episodes,
+                                    recordings = uiState.recordings,
                                     threshold = threshold,
                                     timeFormat = timeFormat,
                                     clipPlayer = clipPlayer
@@ -492,6 +494,7 @@ private fun MomentPanel(
     selectedTime: Long?,
     timeline: NightTimeline,
     episodes: List<SnoreEpisode>,
+    recordings: List<SnoreEventEntity>,
     threshold: Float,
     timeFormat: SimpleDateFormat,
     clipPlayer: ClipPlayer
@@ -516,13 +519,19 @@ private fun MomentPanel(
             style = MaterialTheme.typography.titleMedium
         )
         if (episode != null) {
+            // The recording of this episode closest to the moment touched, else its loudest clip
+            val clip = recordings
+                .filter { it.timestamp in episode.startTime..episode.endTime }
+                .minByOrNull { kotlin.math.abs(it.timestamp - selectedTime) }
+                ?.clipPath ?: episode.clipPath
             EpisodeRow(
                 episode = episode,
                 color = NightTimelines.bandFor(episode.peakDb, threshold).color(),
                 timeRange = timeRange(timeFormat.format(Date(episode.startTime)), timeFormat.format(Date(episode.endTime))),
-                clipPlayer = clipPlayer
+                clipPlayer = clipPlayer,
+                clip = clip
             )
-            if (episode.clipPath == null) {
+            if (clip == null) {
                 Text(
                     stringResource(R.string.no_clip_for_episode),
                     style = MaterialTheme.typography.bodySmall,
@@ -743,9 +752,9 @@ private fun EpisodeRow(
     color: Color,
     timeRange: String,
     clipPlayer: ClipPlayer,
+    clip: String? = episode.clipPath,
     onClick: (() -> Unit)? = null
 ) {
-    val clip = episode.clipPath
     Column(
         modifier = Modifier
             .fillMaxWidth()
