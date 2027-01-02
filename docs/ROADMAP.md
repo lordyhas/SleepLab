@@ -163,6 +163,8 @@ night's report and rating first · reminder and tile still start a night.
 
 - [ ] **PDF report** for a chosen period: nights, trend chart, treatment/factor comparison.
 - [ ] **CSV export** of sessions and events.
+- [x] **Backup** — automatic backups to a folder the user picks, kept after an uninstall; restore and
+      delete from Settings (`feat/backup`).
 - [ ] **Breathing-pause hints** (research spike first) — flag long silences between snores as
       "worth discussing with a doctor". Never presented as a diagnosis.
 
