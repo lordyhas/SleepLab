@@ -124,7 +124,7 @@ fun BackupSettingsCard(viewModel: BackupViewModel = viewModel()) {
                             Formatter.formatShortFileSize(context, backup.lastBackupBytes)
                         ),
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.outline
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
                 TextButton(onClick = { pickFolder(toRestore = false) }, enabled = idle) {
