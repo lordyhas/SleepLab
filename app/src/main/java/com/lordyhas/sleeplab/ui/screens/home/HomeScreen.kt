@@ -48,6 +48,7 @@ import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.MedicalServices
 import androidx.compose.material.icons.filled.NightsStay
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Restore
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -114,6 +115,7 @@ fun HomeScreen(
     onNavigateToSessionDetail: (Int) -> Unit = {}
 ) {
     val uiState by viewModel.uiState.collectAsState()
+    val backup by viewModel.backup.collectAsState()
     val todayFormat = remember { SimpleDateFormat("EEEE d MMMM", Locale.getDefault()) }
     val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val latest = uiState.latestSession
@@ -162,6 +164,15 @@ fun HomeScreen(
 
         item { StartCard(onStartClick = onStart) }
 
+        val backupHint = when {
+            uiState.isLoaded && latest == null && backup.folder == null -> R.string.backup_hint_restore
+            backup.failed -> R.string.backup_hint_failed
+            else -> null
+        }
+        if (backupHint != null) {
+            item(key = "backupHint") { BackupHintCard(stringResource(backupHint), onClick = onOpenSettings) }
+        }
+
         item { BatteryOptimizationCard() }
 
         item {
@@ -201,6 +212,14 @@ fun HomeScreen(
                 )
             }
         }
+    }
+}
+
+/** Leads to the backup settings: to restore after a reinstall, or to fix backups that stopped. */
+@Composable
+private fun BackupHintCard(text: String, onClick: () -> Unit) {
+    GlassCard(modifier = Modifier.fillMaxWidth(), onClick = onClick) {
+        TipRow(Icons.Default.Restore, SleepTealAccent, text)
     }
 }
 

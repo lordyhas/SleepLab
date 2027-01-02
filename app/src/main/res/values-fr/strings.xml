@@ -316,4 +316,6 @@
     <string name="backup_error_newer">Cette sauvegarde vient d’une version plus récente de SleepLab. Mettez l’application à jour, puis réessayez.</string>
     <string name="backup_error_recording">Une nuit est en cours d’enregistrement. Arrêtez-la avant de restaurer.</string>
     <string name="backup_error_folder">Le dossier est inaccessible. Choisissez-le à nouveau.</string>
+    <string name="backup_hint_restore">Vous utilisiez déjà SleepLab ? Restaurez vos nuits depuis une sauvegarde.</string>
+    <string name="backup_hint_failed">La dernière sauvegarde a échoué. Touchez pour vérifier son dossier.</string>
 </resources>

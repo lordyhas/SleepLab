@@ -311,4 +311,6 @@
     <string name="backup_error_newer">This backup was made by a newer version of SleepLab. Update the app, then try again.</string>
     <string name="backup_error_recording">A night is being recorded. Stop it before restoring.</string>
     <string name="backup_error_folder">The folder can’t be reached. Choose it again.</string>
+    <string name="backup_hint_restore">Used SleepLab before? Restore your nights from a backup.</string>
+    <string name="backup_hint_failed">The last backup failed. Tap to check its folder.</string>
 </resources>
