@@ -46,6 +46,12 @@
             android:exported="false"
             android:foregroundServiceType="microphone" />
 
+        <!-- Writes a backup to the user's folder after a night or an edit -->
+        <service
+            android:name=".service.BackupJobService"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
+
         <!-- Quick Settings tile: start (opens the app) / stop tracking -->
         <service
             android:name=".service.bedtime.SleepTrackingTileService"
