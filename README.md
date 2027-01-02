@@ -54,7 +54,7 @@ Unit tests and lint also run on every pull request (`.github/workflows/ci.yml`).
 
 ## Releasing
 
-A release is built only from the `production` branch (`.github/workflows/release.yml`): when a commit lands on it, typically by merging `main` into it, or when the workflow is started by hand on that branch. The workflow runs the unit tests and lint, builds a signed APK and App Bundle, and publishes a GitHub Release tagged `v<versionName>` with both files.
+A release is built only from the `production` branch (`.github/workflows/release.yml`): when a commit lands on it, typically by merging `main` into it, or when the workflow is started by hand on that branch. The workflow runs the unit tests and lint, builds a signed APK, and publishes it in a GitHub Release tagged `v<versionName>`.
 
 Before each release, bump `versionName` and `versionCode` in `app/build.gradle.kts`: the workflow stops if the tag already exists.
 
