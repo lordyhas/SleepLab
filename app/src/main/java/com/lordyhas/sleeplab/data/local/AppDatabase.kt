@@ -7,6 +7,7 @@ import androidx.room.RoomDatabase
 import com.lordyhas.sleeplab.data.local.dao.SleepSessionDao
 import com.lordyhas.sleeplab.data.local.dao.SnoreEventDao
 import androidx.sqlite.db.SupportSQLiteDatabase
+import com.lordyhas.sleeplab.data.local.dao.BackupDao
 import com.lordyhas.sleeplab.data.local.dao.FactorDao
 import com.lordyhas.sleeplab.data.local.dao.NoiseSampleDao
 import com.lordyhas.sleeplab.data.local.entity.FactorEntity
@@ -36,6 +37,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun snoreEventDao(): SnoreEventDao
     abstract fun noiseSampleDao(): NoiseSampleDao
     abstract fun factorDao(): FactorDao
+    abstract fun backupDao(): BackupDao
 
     companion object {
         @Volatile
