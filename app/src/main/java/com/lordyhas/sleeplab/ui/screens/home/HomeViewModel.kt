@@ -3,6 +3,7 @@ package com.lordyhas.sleeplab.ui.screens.home
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.lordyhas.sleeplab.SleepLabApp
+import com.lordyhas.sleeplab.data.backup.BackupState
 import com.lordyhas.sleeplab.data.local.entity.FactorEntity
 import com.lordyhas.sleeplab.data.local.entity.SleepSessionEntity
 import com.lordyhas.sleeplab.data.local.entity.TreatmentEntity
@@ -34,6 +35,8 @@ class HomeViewModel(
     private val settingsRepository: SettingsRepository = SleepLabApp.instance.settingsRepository,
     private val factorRepository: FactorRepository = SleepLabApp.instance.factorRepository
 ) : ViewModel() {
+
+    val backup: StateFlow<BackupState> = SleepLabApp.instance.backupPreferences.state
 
     val uiState: StateFlow<HomeUiState> = combine(
         sessionRepository.getAllSessions(),

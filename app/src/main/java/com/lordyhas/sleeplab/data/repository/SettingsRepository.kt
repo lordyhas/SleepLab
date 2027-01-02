@@ -135,6 +135,46 @@ class SettingsRepository(context: Context) {
         prefs.edit().putInt(KEY_TREATMENT_CHOICE, choice).apply()
     }
 
+    /** The settings worth keeping in a backup, by key. Hints and tonight's choices are left out. */
+    fun export(): Map<String, Any> = buildMap {
+        put(KEY_THRESHOLD_DB, thresholdDb.value)
+        put(KEY_AUTO_CALIBRATE, autoCalibrate.value)
+        put(KEY_CLIPS_ENABLED, clipsEnabled.value)
+        put(KEY_CLIP_RETENTION_DAYS, clipRetentionDays.value)
+        put(KEY_START_DELAY_MIN, startDelayMinutes.value)
+        put(KEY_AUTO_STOP_ENABLED, autoStopEnabled.value)
+        put(KEY_AUTO_STOP_MINUTE, autoStopMinuteOfDay.value)
+        put(KEY_REMINDER_ENABLED, reminderEnabled.value)
+        put(KEY_REMINDER_MINUTE, reminderMinuteOfDay.value)
+        put(KEY_NIGHT_SCREEN_ENABLED, nightScreenEnabled.value)
+        put(KEY_TREATMENT_CHOICE, treatmentChoice.value)
+    }
+
+    /** Applies settings from [export]; a missing or unusable value keeps the current one. */
+    fun import(values: Map<String, Any>) {
+        fun flag(key: String) = values[key] as? Boolean
+        fun number(key: String) = values[key] as? Number
+
+        number(KEY_THRESHOLD_DB)?.let { setThresholdDb(it.toFloat()) }
+        flag(KEY_AUTO_CALIBRATE)?.let(::setAutoCalibrate)
+        flag(KEY_CLIPS_ENABLED)?.let(::setClipsEnabled)
+        number(KEY_CLIP_RETENTION_DAYS)?.let { setClipRetentionDays(it.toInt()) }
+        number(KEY_START_DELAY_MIN)?.let { setStartDelayMinutes(it.toInt()) }
+        setAutoStop(
+            enabled = flag(KEY_AUTO_STOP_ENABLED) ?: autoStopEnabled.value,
+            minuteOfDay = number(KEY_AUTO_STOP_MINUTE)?.toInt() ?: autoStopMinuteOfDay.value
+        )
+        setReminder(
+            enabled = flag(KEY_REMINDER_ENABLED) ?: reminderEnabled.value,
+            minuteOfDay = number(KEY_REMINDER_MINUTE)?.toInt() ?: reminderMinuteOfDay.value
+        )
+        flag(KEY_NIGHT_SCREEN_ENABLED)?.let(::setNightScreenEnabled)
+        number(KEY_TREATMENT_CHOICE)?.toInt()?.takeIf { it != CHOICE_UNSET }
+            ?.let { choice -> setTreatmentChoice(choice.takeIf { it != CHOICE_NONE }) }
+        // Picked among factors that may no longer be the same ones.
+        setTonightFactorIds(emptySet())
+    }
+
     companion object {
         const val DEFAULT_THRESHOLD_DB = 50f
         const val DEFAULT_CLIP_RETENTION_DAYS = 14

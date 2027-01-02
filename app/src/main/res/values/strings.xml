@@ -162,9 +162,9 @@
     <string name="sound_other_noise">Other noise · ignored</string>
     <!-- Phase 3: audio clips -->
     <string name="clips_title">Snore recordings</string>
-    <string name="clips_desc">Keep 30-second clips of the loudest moments of each night so you can listen back. They never leave this phone.</string>
+    <string name="clips_desc">Keep 30-second clips of the loudest moments of each night so you can listen back. They stay on this phone unless you add them to your backups.</string>
     <string name="clips_consent_title">Save snore recordings?</string>
-    <string name="clips_consent_message">When a stretch of snoring is detected, SleepLab keeps 30 seconds of audio around its loudest moments, about 10 per night. Clips stay on this phone only: they are excluded from backups, never uploaded, and deleted automatically after the period you choose. Other sounds are not saved unless they were mistaken for snoring.</string>
+    <string name="clips_consent_message">When a stretch of snoring is detected, SleepLab keeps 30 seconds of audio around its loudest moments, about 10 per night. Clips stay on this phone: they are never uploaded, left out of your backups unless you choose to include them, and deleted automatically after the period you choose. Other sounds are not saved unless they were mistaken for snoring.</string>
     <string name="clips_consent_confirm">Turn on</string>
     <string name="clips_keep_for">Keep recordings for</string>
     <string name="clips_days">%1$d days</string>
@@ -281,4 +281,36 @@
     <string name="previous_night">Previous night</string>
     <string name="next_night">Next night</string>
     <string name="short_night_label">Short</string>
+
+    <!-- Backup -->
+    <string name="backup_section">Backup</string>
+    <string name="backup_title">Automatic backup</string>
+    <string name="backup_desc">Save your nights to a folder you choose, after each night. The files stay there even if you uninstall the app.</string>
+    <string name="backup_change_folder">Change</string>
+    <string name="backup_never">No backup yet</string>
+    <string name="backup_last">Last backup: %1$s · %2$s</string>
+    <string name="backup_failed">The last backup failed. Check the free space, or choose the folder again.</string>
+    <string name="backup_clips">Include snore recordings</string>
+    <string name="backup_clips_desc">Takes more space. Anyone who can open the folder can listen to them.</string>
+    <string name="backup_now">Back up now</string>
+    <string name="backup_restore">Restore</string>
+    <string name="backup_delete">Delete backups</string>
+    <string name="backup_done">Backup saved.</string>
+    <string name="backup_nothing_yet">Nothing to back up yet. Your first night will be saved automatically.</string>
+    <string name="backup_none_found">No SleepLab backup in this folder.</string>
+    <string name="backup_restored">Backup restored.</string>
+    <string name="backup_deleted">Backups deleted.</string>
+    <string name="backup_choose_title">Choose a backup</string>
+    <string name="backup_restore_title">Restore this backup?</string>
+    <string name="backup_restore_message">All the nights, treatments, settings and recordings now in the app will be replaced by the backup of %1$s. This can’t be undone.</string>
+    <string name="backup_restore_confirm">Restore</string>
+    <string name="backup_restoring">Restoring…</string>
+    <string name="backup_delete_title">Delete all backups?</string>
+    <string name="backup_delete_message">Every SleepLab backup in this folder will be deleted, including those made before a reinstall. The nights in the app are kept.</string>
+    <string name="backup_error_invalid">This backup can’t be read. Nothing was changed.</string>
+    <string name="backup_error_newer">This backup was made by a newer version of SleepLab. Update the app, then try again.</string>
+    <string name="backup_error_recording">A night is being recorded. Stop it before restoring.</string>
+    <string name="backup_error_folder">The folder can’t be reached. Choose it again.</string>
+    <string name="backup_hint_restore">Used SleepLab before? Restore your nights from a backup.</string>
+    <string name="backup_hint_failed">The last backup failed. Tap to check its folder.</string>
 </resources>

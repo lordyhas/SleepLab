@@ -165,9 +165,9 @@
     <string name="sound_other_noise">Autre bruit · ignoré</string>
     <!-- Phase 3 : extraits audio -->
     <string name="clips_title">Enregistrements des ronflements</string>
-    <string name="clips_desc">Gardez des extraits de 30 secondes des moments les plus forts de chaque nuit pour les réécouter. Ils ne quittent jamais ce téléphone.</string>
+    <string name="clips_desc">Gardez des extraits de 30 secondes des moments les plus forts de chaque nuit pour les réécouter. Ils restent sur ce téléphone, sauf si vous les ajoutez à vos sauvegardes.</string>
     <string name="clips_consent_title">Enregistrer les ronflements ?</string>
-    <string name="clips_consent_message">Quand vous ronflez, SleepLab garde 30 secondes d’audio autour des moments les plus forts, une dizaine par nuit. Les extraits restent uniquement sur ce téléphone : exclus des sauvegardes, jamais envoyés, et supprimés automatiquement après la durée choisie. Les autres sons ne sont pas enregistrés, sauf s’ils ont été pris pour un ronflement.</string>
+    <string name="clips_consent_message">Quand vous ronflez, SleepLab garde 30 secondes d’audio autour des moments les plus forts, une dizaine par nuit. Les extraits restent sur ce téléphone : jamais envoyés, exclus de vos sauvegardes sauf si vous choisissez de les inclure, et supprimés automatiquement après la durée choisie. Les autres sons ne sont pas enregistrés, sauf s’ils ont été pris pour un ronflement.</string>
     <string name="clips_consent_confirm">Activer</string>
     <string name="clips_keep_for">Conserver les enregistrements</string>
     <string name="clips_days">%1$d jours</string>
@@ -286,4 +286,36 @@
     <string name="previous_night">Nuit précédente</string>
     <string name="next_night">Nuit suivante</string>
     <string name="short_night_label">Courte</string>
+
+    <!-- Backup -->
+    <string name="backup_section">Sauvegarde</string>
+    <string name="backup_title">Sauvegarde automatique</string>
+    <string name="backup_desc">Enregistrez vos nuits dans un dossier de votre choix, après chaque nuit. Les fichiers y restent même si vous désinstallez l’application.</string>
+    <string name="backup_change_folder">Changer</string>
+    <string name="backup_never">Aucune sauvegarde pour l’instant</string>
+    <string name="backup_last">Dernière sauvegarde : %1$s · %2$s</string>
+    <string name="backup_failed">La dernière sauvegarde a échoué. Vérifiez l’espace libre ou choisissez à nouveau le dossier.</string>
+    <string name="backup_clips">Inclure les enregistrements</string>
+    <string name="backup_clips_desc">Prend plus de place. Toute personne ayant accès au dossier peut les écouter.</string>
+    <string name="backup_now">Sauvegarder</string>
+    <string name="backup_restore">Restaurer</string>
+    <string name="backup_delete">Supprimer les sauvegardes</string>
+    <string name="backup_done">Sauvegarde enregistrée.</string>
+    <string name="backup_nothing_yet">Rien à sauvegarder pour l’instant. Votre première nuit sera enregistrée automatiquement.</string>
+    <string name="backup_none_found">Aucune sauvegarde SleepLab dans ce dossier.</string>
+    <string name="backup_restored">Sauvegarde restaurée.</string>
+    <string name="backup_deleted">Sauvegardes supprimées.</string>
+    <string name="backup_choose_title">Choisir une sauvegarde</string>
+    <string name="backup_restore_title">Restaurer cette sauvegarde ?</string>
+    <string name="backup_restore_message">Toutes les nuits, traitements, réglages et enregistrements présents dans l’application seront remplacés par la sauvegarde du %1$s. Cette action est irréversible.</string>
+    <string name="backup_restore_confirm">Restaurer</string>
+    <string name="backup_restoring">Restauration…</string>
+    <string name="backup_delete_title">Supprimer toutes les sauvegardes ?</string>
+    <string name="backup_delete_message">Toutes les sauvegardes SleepLab de ce dossier seront supprimées, y compris celles faites avant une réinstallation. Les nuits présentes dans l’application sont conservées.</string>
+    <string name="backup_error_invalid">Cette sauvegarde est illisible. Rien n’a été modifié.</string>
+    <string name="backup_error_newer">Cette sauvegarde vient d’une version plus récente de SleepLab. Mettez l’application à jour, puis réessayez.</string>
+    <string name="backup_error_recording">Une nuit est en cours d’enregistrement. Arrêtez-la avant de restaurer.</string>
+    <string name="backup_error_folder">Le dossier est inaccessible. Choisissez-le à nouveau.</string>
+    <string name="backup_hint_restore">Vous utilisiez déjà SleepLab ? Restaurez vos nuits depuis une sauvegarde.</string>
+    <string name="backup_hint_failed">La dernière sauvegarde a échoué. Touchez pour vérifier son dossier.</string>
 </resources>

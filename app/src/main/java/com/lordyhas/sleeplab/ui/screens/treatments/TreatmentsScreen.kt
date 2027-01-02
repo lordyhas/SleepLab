@@ -134,6 +134,13 @@ fun SettingsScreen(
             )
         }
 
+        item {
+            Spacer(Modifier.height(4.dp))
+            SectionHeader(stringResource(R.string.backup_section))
+            Spacer(Modifier.height(4.dp))
+            BackupSettingsCard()
+        }
+
         item { BatteryOptimizationCard() }
     }
 }

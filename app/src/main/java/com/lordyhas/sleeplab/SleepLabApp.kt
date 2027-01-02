@@ -1,6 +1,10 @@
 package com.lordyhas.sleeplab
 
 import android.app.Application
+import androidx.room.InvalidationTracker
+import com.lordyhas.sleeplab.data.backup.BackupPreferences
+import com.lordyhas.sleeplab.data.backup.BackupRepository
+import com.lordyhas.sleeplab.service.BackupJobService
 import com.lordyhas.sleeplab.data.local.AppDatabase
 import com.lordyhas.sleeplab.data.repository.SleepSessionRepository
 import com.lordyhas.sleeplab.data.repository.SnoreEventRepository
@@ -28,6 +32,17 @@ class SleepLabApp : Application() {
     val settingsRepository by lazy { SettingsRepository(this) }
     val factorRepository by lazy { FactorRepository(database.factorDao()) }
     val clipRepository by lazy { ClipRepository(this, database.snoreEventDao(), settingsRepository) }
+    val backupPreferences by lazy { BackupPreferences(this) }
+    val backupRepository by lazy {
+        BackupRepository(
+            context = this,
+            database = database,
+            settings = settingsRepository,
+            preferences = backupPreferences,
+            clipsRoot = clipRepository.root,
+            isRecording = { SleepTrackingService.trackingState.value.isTracking }
+        )
+    }
 
     /** App-lifetime scope for housekeeping that must outlive any screen. */
     val appScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -36,9 +51,20 @@ class SleepLabApp : Application() {
         super.onCreate()
         instance = this
         appScope.launch {
+            backUpOnChanges()
             recoverInterruptedNights()
             clipRepository.purgeExpired()
         }
+    }
+
+    /** Any change to the nights or what describes them schedules a backup, if the user wants them. */
+    private fun backUpOnChanges() {
+        val tables = arrayOf("sleep_sessions", "session_factors", "treatments", "factors")
+        database.invalidationTracker.addObserver(object : InvalidationTracker.Observer(tables) {
+            override fun onInvalidated(tables: Set<String>) {
+                if (backupPreferences.state.value.folder != null) BackupJobService.schedule(this@SleepLabApp)
+            }
+        })
     }
 
     /**

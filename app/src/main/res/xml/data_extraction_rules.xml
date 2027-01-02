@@ -1,12 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Snore audio clips are private recordings: never back them up or transfer them. -->
+<!-- Snore audio clips are private recordings: never back them up or transfer them.
+     The backup folder's settings are useless on another install: its access is gone there. -->
 <data-extraction-rules>
     <cloud-backup>
         <exclude domain="file" path="clips/" />
         <exclude domain="file" path="detection_logs/" />
+        <exclude domain="sharedpref" path="sleeplab_backup.xml" />
     </cloud-backup>
     <device-transfer>
         <exclude domain="file" path="clips/" />
         <exclude domain="file" path="detection_logs/" />
+        <exclude domain="sharedpref" path="sleeplab_backup.xml" />
     </device-transfer>
 </data-extraction-rules>

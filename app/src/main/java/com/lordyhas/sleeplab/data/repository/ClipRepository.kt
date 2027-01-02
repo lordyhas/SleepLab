@@ -13,7 +13,7 @@ class ClipRepository(
     private val snoreEventDao: SnoreEventDao,
     private val settings: SettingsRepository
 ) {
-    private val root = File(context.filesDir, CLIPS_DIR)
+    val root = File(context.filesDir, CLIPS_DIR)
 
     fun newClipFile(sessionId: Int, snoreStartMs: Long): File =
         File(File(root, sessionId.toString()), "$snoreStartMs.m4a")
